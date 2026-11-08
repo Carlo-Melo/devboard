@@ -72,7 +72,7 @@ O modelo de papéis é deliberadamente enxuto — três níveis — porque o pú
 **Regras**
 - Convite por email é de uso único e destina-se àquele endereço específico.
 - Convite por link pode ser aceito por várias pessoas até expirar ou ser revogado.
-- Convidar um email que já é membro é rejeitado.
+- Convidar um email já presente é rejeitado quando todas as contas conhecidas com esse endereço já participam. Quando há outra conta independente com o mesmo email, ela pode ser convidada.
 - Convidar um email com convite `PENDING` ativo reenvia o convite existente em vez de criar outro.
 
 ---
@@ -122,11 +122,13 @@ Todos exigem autenticação, exceto o aceite de convite quando indicado.
 **Entrada**: email, papel
 
 **Comportamento**
-1. Valida que o email não pertence ao dono nem a um membro atual.
+1. Valida se o endereço já pertence ao dono ou a membro; se houver outra conta independente com esse endereço ainda fora do projeto, permite o convite.
 2. Se já existe convite pendente para o email, reenvia o email do convite existente.
 3. Caso contrário, cria o convite e envia o email.
 
 **Permissão**: dono ou `ADMIN`
+
+Para reativar uma integração suspensa após desconexão da credencial de outro membro, o dono ou `ADMIN` deve conectar sua própria identidade GitHub e comprovar acesso de escrita ao repositório; a credencial não é transferida automaticamente.
 
 **Erros**
 | Situação | Status |
@@ -156,8 +158,8 @@ Todos exigem autenticação, exceto o aceite de convite quando indicado.
 **Comportamento**
 1. Valida que o board tem repositório vinculado.
 2. Consulta os colaboradores do repositório daquele board.
-3. Para cada colaborador cujo email ou github id corresponda a um usuário do devBoard: adiciona como membro do **projeto do board** diretamente.
-4. Para os demais: cria convite por email quando o email for público.
+3. Adiciona diretamente ao **projeto do board** somente conta com github id comprovadamente vinculado e email verificado.
+4. Para os demais: cria convite por email quando o email for público, mesmo se já houver conta com esse endereço.
 5. Ignora quem já é membro ou é o dono.
 
 **Saída (200)**: resumo com quantidade adicionada, convidada e ignorada
@@ -180,7 +182,7 @@ Todos exigem autenticação, exceto o aceite de convite quando indicado.
 **Comportamento**
 1. Valida existência, status `PENDING`, prazo e usos disponíveis.
 2. Exige usuário autenticado. Não autenticado → 401, para que o cliente direcione a login ou registro preservando o token.
-3. Para convite do tipo `EMAIL`: exige que o email do usuário autenticado seja o mesmo do convite.
+3. Para convite do tipo `EMAIL`: exige que o email do usuário autenticado seja verificado e igual ao do convite.
 4. Cria o vínculo de membro com o papel do convite.
 5. Incrementa os usos; convite de uso único passa a `ACCEPTED`.
 6. Notifica quem convidou.
@@ -262,7 +264,7 @@ Endpoint público. Permite ao cliente exibir "Você foi convidado para o projeto
 2. Sistema cria o convite e envia o email com o link.
 3. Convidado abre o link; o cliente consulta o convite e exibe o contexto do projeto.
 4. Sem conta, o convidado é levado ao registro com o email já preenchido e o token preservado.
-5. Após criar a conta, o aceite é processado.
+5. Após criar a conta, verificar o email e entrar, o aceite é processado.
 6. Convidado passa a ver o projeto na sua listagem; quem convidou é notificado.
 
 ### 6.2 Convite por email a usuário existente
@@ -277,8 +279,8 @@ Idêntico ao anterior, exceto que no passo 4 o convidado faz login. Se estiver a
 ### 6.4 Importação de colaboradores do GitHub
 1. Admin aciona a importação em um board com repositório vinculado.
 2. Sistema lista os colaboradores do repositório daquele board.
-3. Quem já tem conta no devBoard entra direto como membro.
-4. Quem não tem recebe convite por email, quando o email for público no GitHub.
+3. Quem tem identidade GitHub comprovadamente vinculada entra direto como membro.
+4. Os demais recebem convite por email, quando o email for público no GitHub.
 5. Sistema apresenta o resumo do que foi feito.
 
 ---
@@ -299,14 +301,14 @@ Idêntico ao anterior, exceto que no passo 4 o convidado faz login. Se estiver a
 ## 8. CRITÉRIOS DE ACEITE
 
 - [ ] Convite por email cria registro pendente e dispara o email
-- [ ] Convidar email que já é membro retorna 409
+- [ ] Convidar email cujas contas conhecidas já participam retorna 409; outra conta independente com mesmo email pode ser convidada
 - [ ] Convidar email com convite pendente reenvia em vez de duplicar
 - [ ] Link de convite aceita múltiplas pessoas até expirar
 - [ ] Convite por email só é aceito pelo dono do endereço
 - [ ] Convite expirado ou revogado é rejeitado
 - [ ] Consulta pública do convite não vaza dados internos do projeto
 - [ ] Aceite sem autenticação retorna 401 preservando o token no fluxo
-- [ ] Importação do GitHub adiciona quem já tem conta e convida quem não tem
+- [ ] Importação adiciona apenas identidade GitHub comprovada e convida por email os demais
 - [ ] Viewer visualiza e comenta, mas não cria nem move tarefas
 - [ ] Developer não acessa endpoints de gestão de membros
 - [ ] Admin não consegue alterar nem remover outro Admin

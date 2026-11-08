@@ -27,6 +27,7 @@ O módulo escuta eventos do GitHub via webhook, identifica o board pelo reposit�
 - Movimentação automática de tarefas do board conforme os eventos
 - Registro de commits no histórico da tarefa
 - Sincronização de estado entre tarefa e issue do repositório do board
+- Criação automática de issue para tarefa nova no Backlog, conforme `spec-github-issue-automatica.md`
 - Configuração das automações por board
 
 ### Fora do escopo da versão 1.0.0
@@ -47,6 +48,8 @@ O registro acontece automaticamente quando um repositório é vinculado a um boa
 **Eventos assinados**: `push`, `pull_request`, `issues`
 
 Ao desvincular o repositório, excluir ou arquivar o board ou arquivar o projeto que o contém, o webhook é removido. A chamada externa é assíncrona: falhas são registradas e não desfazem a operação local que a originou. Arquivar preserva referências históricas e libera o repositório para outro board ativo; restaurar valida conflito e agenda o registro do webhook. Remoções atrasadas preservam hooks usados por um vínculo ativo, conforme spec-board-kanban 4.14–4.16.
+
+**Teste local com GitHub CLI:** `GITHUB_WEBHOOK_AUTO_REGISTER=false` desativa o cadastro automático do hook, mantendo a sincronização inicial e todas as automações. O CLI encaminha os eventos assinados para `localhost`, com o mesmo `GITHUB_WEBHOOK_SECRET` do backend. Hooks temporários do CLI não são registrados como propriedade do devBoard nem removidos por ele. Hooks anteriores que tenham ID registrado pela aplicação continuam sujeitos à limpeza normal. O valor padrão é `true`. Essa opção serve para desenvolvimento; veja [teste-github-local.md](teste-github-local.md).
 
 ### 3.2 Endpoint de recebimento — `POST /webhook/github`
 
@@ -128,6 +131,8 @@ Recebido a cada conjunto de commits enviado a uma branch.
 
 ### 5.4 Sincronização no sentido inverso
 
+**Nova tarefa no Backlog:** quando a opção do board estiver habilitada, criar a issue em segundo plano e vinculá-la à tarefa original conforme [spec-github-issue-automatica.md](spec-github-issue-automatica.md). Essa spec detalha elegibilidade, migração de vínculos existentes, estados, falhas, conciliação e prevenção de duplicação em concorrência com webhooks e sincronização. A implementação atual pode ainda não oferecer esse comportamento.
+
 Quando uma tarefa vinculada a uma issue é movida no devBoard:
 
 | Movimento no board | Ação no GitHub |
@@ -146,12 +151,15 @@ Essa sincronização é assíncrona e tolerante a falha: se o GitHub estiver ind
 
 Cada automação pode ser desligada individualmente. Todas nascem habilitadas quando um repositório é vinculado.
 
+Para a nova opção de criar issue ao criar tarefa no Backlog, a migration mantém **desligados** os vínculos que já existirem; novos vínculos seguem o padrão habilitado. Reconexão preserva a escolha. Consulte `spec-github-issue-automatica.md`.
+
 | Configuração | Efeito quando desligada |
 |---|---|
 | mover ao receber commit | commits são registrados, mas a tarefa não se move |
 | mover ao abrir PR | PR é vinculado, mas a tarefa não se move |
 | mover ao mergear PR | merge é registrado, mas a tarefa não se move |
 | importar issues novas | issues criadas no GitHub não viram tarefas |
+| criar issue ao criar tarefa no Backlog | novas tarefas permanecem somente no devBoard, salvo vínculo explícito |
 | fechar issue ao concluir tarefa | movimentação no board não afeta a issue |
 | padrão de nome de branch | permite substituir o padrão default por outro formato |
 
@@ -181,6 +189,10 @@ Ao final, o histórico da tarefa mostra a jornada completa — criação, branch
 ---
 
 ## 8. RESILIÊNCIA E OBSERVABILIDADE
+
+Ao desconectar a identidade que forneceu a credencial de um board, o board permanece vinculado ao repositório, mas sua integração é suspensa transacionalmente. A geração do vínculo é incrementada, o recebimento e o processamento descartam eventos, e jobs anteriores deixam de executar. A remoção do hook remoto é enfileirada com credencial criptografada, serializada por repositório e repetida até três vezes. Falha remota não reativa o board: a limpeza permanece registrada como `FAILED` para intervenção operacional. Limpezas pendentes não removem hooks de uma integração reativada. Um administrador com outra credencial e acesso de escrita pode reativar pelo endpoint `POST /api/boards/{boardId}/reconnect-github`; não há transferência automática de credenciais entre membros. Projetos, tarefas, vínculos de issue e histórico são preservados.
+
+Após sucesso, descarte por reconexão ou falha definitiva, a cópia criptografada do token é apagada. Em caso de `FAILED`, um administrador do repositório deve conferir e remover o hook remoto manualmente, sem desativar um hook já reutilizado por uma integração reativada. O processamento agendado fica habilitado por padrão; `APP_GITHUB_CLEANUP_ENABLED=false` é destinado aos testes isolados com cliente GitHub simulado.
 
 | Item | Regra |
 |---|---|
@@ -222,6 +234,7 @@ Ao final, o histórico da tarefa mostra a jornada completa — criação, branch
 - [ ] Mergear PR move a tarefa do board para `Done` e registra a conclusão
 - [ ] Fechar PR sem merge não retrocede a tarefa
 - [ ] Issue nova no GitHub cria tarefa no `Backlog` do board vinculado ao repositório
+- [ ] Criação automática de issue para tarefa nova no Backlog atende aos critérios de `spec-github-issue-automatica.md`
 - [ ] Concluir tarefa vinculada fecha a issue no repositório do board
 - [ ] Fechamento de issue originado do devBoard não dispara novo processamento
 - [ ] Automação desligada nas configurações do board não executa a movimentação correspondente
