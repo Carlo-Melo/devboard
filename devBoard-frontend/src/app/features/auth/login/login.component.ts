@@ -4,6 +4,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ApiError } from '../../../core/models/api-error.model';
+import { safeReturnUrl } from '../../../core/utils/safe-return-url';
 
 @Component({
   selector: 'app-login',
@@ -35,8 +36,12 @@ export class LoginComponent {
     return this.loginForm.controls;
   }
 
+  get returnUrl(): string | null {
+    return safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
+  }
+
   onGithubLogin(): void {
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? undefined;
+    const returnUrl = this.returnUrl ?? undefined;
     this.authService.loginWithGithub(returnUrl);
   }
 
@@ -51,7 +56,7 @@ export class LoginComponent {
 
     this.authService.login(this.loginForm.value).subscribe({
       next: () => {
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/projects';
+        const returnUrl = this.returnUrl ?? '/projects';
         this.router.navigateByUrl(returnUrl);
       },
       error: (err: ApiError) => {

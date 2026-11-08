@@ -1,7 +1,7 @@
 <div class="auth-page">
   <a routerLink="/login" class="brand auth-brand" aria-label="devBoard — início"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-name">dev<span>Board</span></span></a>
   <span class="auth-caption"><span class="status-dot"></span> Um espaço para suas próximas entregas</span>
-  <div class="auth-card" *ngIf="!registeredUser">
+  <div class="auth-card">
     <p class="eyebrow">VAMOS CONSTRUIR ALGO</p><h1>Seu trabalho, organizado.</h1><p>Crie sua conta e comece seu primeiro projeto.</p>
 
     <div class="alert alert-error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</div>
@@ -62,16 +62,5 @@
     <p class="switch-link">Já tem conta? <a routerLink="/login">Entrar</a></p>
   </div>
 
-  <div class="auth-card success" *ngIf="registeredUser">
-    <h1>Conta criada com sucesso</h1>
-    <p>Bem-vindo(a), <strong>{{ registeredUser.fullName || registeredUser.username }}</strong>!</p>
-    <dl>
-      <dt>Username</dt>
-      <dd>{{ registeredUser.username }}</dd>
-      <dt>Email</dt>
-      <dd>{{ registeredUser.email }}</dd>
-    </dl>
-    <a class="btn-primary auth-success-action" routerLink="/projects/list">Ir para meus projetos →</a><button type="button" class="btn-github" (click)="registeredUser = null">Cadastrar outro usuário</button>
-  </div>
   <footer class="auth-footer">Organize ideias. Conecte pessoas. Entregue melhor.</footer>
 </div>

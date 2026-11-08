@@ -1,7 +1,8 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { safeReturnUrl } from '../../../core/utils/safe-return-url';
 import { AuthService } from '../../../core/services/auth.service';
 import { ApiError } from '../../../core/models/api-error.model';
 
@@ -21,16 +22,20 @@ export class ForgotPasswordComponent {
 
   constructor(
     private fb: FormBuilder,
-    private authService: AuthService
+    private authService: AuthService,
+    private route: ActivatedRoute
   ) {
     this.form = this.fb.group({
-      email: ['', [Validators.required, Validators.email]]
+      email: ['', [Validators.required, Validators.email]],
+      accountType: [this.route.snapshot.queryParamMap.get('accountType') === 'GITHUB' ? 'GITHUB' : 'TRADITIONAL', Validators.required]
     });
   }
 
   get f() {
     return this.form.controls;
   }
+
+  get returnUrl(): string | null { return safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')); }
 
   onSubmit(): void {
     if (this.form.invalid) {
@@ -41,7 +46,7 @@ export class ForgotPasswordComponent {
     this.isLoading = true;
     this.errorMessage = null;
 
-    this.authService.forgotPassword(this.form.value).subscribe({
+    this.authService.forgotPassword({ ...this.form.value, returnUrl: this.returnUrl }).subscribe({
       next: () => {
         this.isLoading = false;
         this.submitted = true;

@@ -37,6 +37,8 @@ export interface ChangePasswordRequest {
 
 export interface ForgotPasswordRequest {
   email: string;
+  returnUrl?: string | null;
+  accountType?: AuthProvider;
 }
 
 export interface ResetPasswordRequest {

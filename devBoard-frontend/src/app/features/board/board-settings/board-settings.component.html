@@ -21,8 +21,9 @@
       <ng-container *ngIf="board.githubRepoId; else noRepository">
         <a [href]="board.githubRepoUrl" target="_blank" rel="noopener noreferrer">{{ board.githubRepoOwner }}/{{ board.githubRepoName }}</a>
         <p>Última sincronização: {{ board.lastSyncAt ? (board.lastSyncAt | date:'short') : 'Aguardando primeira sincronização' }}</p>
-        <p role="alert" *ngIf="board.githubReauthRequired">Reconecte sua conta GitHub para continuar a sincronização.</p>
-        <button *ngIf="canSync" class="btn-secondary" [disabled]="busy" (click)="sync()">Sincronizar agora</button>
+        <p role="alert" *ngIf="board.githubReauthRequired">Integração suspensa. Um administrador com GitHub conectado e acesso de escrita pode reativá-la.</p>
+        <button *ngIf="canManage && board.githubReauthRequired" [disabled]="busy" (click)="reconnect()">Reativar com meu GitHub</button>
+        <button *ngIf="canSync" class="btn-secondary" [disabled]="busy || board.githubReauthRequired" (click)="sync()">Sincronizar agora</button>
         <button *ngIf="canManage" class="btn-danger" [disabled]="busy" (click)="unlink()">Desvincular</button>
       </ng-container>
       <ng-template #noRepository><p>Este board funciona como Kanban sem repositório.</p>

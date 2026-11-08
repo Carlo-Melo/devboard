@@ -17,7 +17,7 @@
       </div>
 
       <div class="field">
-        <div class="label-row"><label for="password">Senha</label><a routerLink="/forgot-password">Esqueceu a senha?</a></div>
+        <div class="label-row"><label for="password">Senha</label><a routerLink="/forgot-password" [queryParams]="{returnUrl: returnUrl}">Esqueceu a senha?</a></div>
         <div class="password-field"><input id="password" [type]="showPassword ? 'text' : 'password'" formControlName="password" autocomplete="current-password" placeholder="Digite sua senha" /><button type="button" class="password-toggle" [attr.aria-label]="showPassword ? 'Ocultar senha' : 'Mostrar senha'" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword">{{ showPassword ? 'Ocultar' : 'Mostrar' }}</button></div>
         <div class="field-error" *ngIf="f['password'].invalid && f['password'].touched">
           <span *ngIf="f['password'].errors?.['required']">Senha é obrigatória</span>
@@ -37,9 +37,11 @@
       </svg>
       Entrar com GitHub
     </button>
+    <p>Já tem conta local? Entre com email e senha e conecte o GitHub na página de repositórios.</p>
 
 
-    <p class="switch-link">Não tem conta? <a routerLink="/register">Criar conta</a></p>
+    <p class="switch-link">Precisa verificar seu email? <a routerLink="/verify-email" [queryParams]="{returnUrl: returnUrl}">Solicitar código</a></p>
+    <p class="switch-link">Não tem conta? <a routerLink="/register" [queryParams]="{returnUrl: returnUrl}">Criar conta</a></p>
   </div>
   <footer class="auth-footer">Organize ideias. Conecte pessoas. Entregue melhor.</footer>
 </div>

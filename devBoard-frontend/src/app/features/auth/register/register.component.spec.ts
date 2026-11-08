@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { RegisterComponent } from './register.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { ApiError } from '../../../core/models/api-error.model';
-import { AuthResponse } from '../../../core/models/auth.models';
+import { MessageResponse } from '../../../core/models/api-error.model';
 
 describe('RegisterComponent', () => {
   let authServiceSpy: jasmine.SpyObj<AuthService>;
@@ -50,18 +50,9 @@ describe('RegisterComponent', () => {
   });
 
   it('should call authService.register and expose the created user on success', () => {
-    const response: AuthResponse = {
-      token: 'token-fake',
-      expiresAt: new Date().toISOString(),
-      user: {
-        id: 1,
-        username: 'joao-dev',
-        email: 'joao@example.com',
-        authProvider: 'TRADITIONAL',
-        githubConnected: false
-      }
-    };
+    const response: MessageResponse = { success: true, message: 'Solicitação recebida' };
     authServiceSpy.register.and.returnValue(of(response));
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
     const fixture = createComponent();
     fixture.componentInstance.registerForm.setValue({
@@ -75,7 +66,7 @@ describe('RegisterComponent', () => {
     fixture.componentInstance.onSubmit();
 
     expect(authServiceSpy.register).toHaveBeenCalled();
-    expect(fixture.componentInstance.registeredUser?.username).toBe('joao-dev');
+    expect(navigate).toHaveBeenCalled();
   });
 
   it('should surface backend field errors on the matching control', () => {

@@ -38,10 +38,10 @@ describe('ForgotPasswordComponent', () => {
     authServiceSpy.forgotPassword.and.returnValue(of({ success: true, message: 'ok' }));
 
     const fixture = createComponent();
-    fixture.componentInstance.form.setValue({ email: 'joao@example.com' });
+    fixture.componentInstance.form.patchValue({ email: 'joao@example.com' });
     fixture.componentInstance.onSubmit();
 
-    expect(authServiceSpy.forgotPassword).toHaveBeenCalledWith({ email: 'joao@example.com' });
+    expect(authServiceSpy.forgotPassword).toHaveBeenCalledWith({ email: 'joao@example.com', accountType: 'TRADITIONAL', returnUrl: null });
     expect(fixture.componentInstance.submitted).toBeTrue();
   });
 
@@ -50,10 +50,18 @@ describe('ForgotPasswordComponent', () => {
     authServiceSpy.forgotPassword.and.returnValue(throwError(() => apiError));
 
     const fixture = createComponent();
-    fixture.componentInstance.form.setValue({ email: 'joao@example.com' });
+    fixture.componentInstance.form.patchValue({ email: 'joao@example.com' });
     fixture.componentInstance.onSubmit();
 
     expect(fixture.componentInstance.errorMessage).toBe('Limite de requisições excedido.');
     expect(fixture.componentInstance.submitted).toBeFalse();
+  });
+
+  it('recupera a conta GitHub somente quando ela é selecionada', () => {
+    authServiceSpy.forgotPassword.and.returnValue(of({ success: true, message: 'ok' }));
+    const fixture = createComponent();
+    fixture.componentInstance.form.patchValue({ email: 'joao@example.com', accountType: 'GITHUB' });
+    fixture.componentInstance.onSubmit();
+    expect(authServiceSpy.forgotPassword).toHaveBeenCalledWith({ email: 'joao@example.com', accountType: 'GITHUB', returnUrl: null });
   });
 });

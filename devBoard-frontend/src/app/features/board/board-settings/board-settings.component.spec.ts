@@ -13,7 +13,7 @@ describe('BoardSettingsComponent', () => {
   let projects: jasmine.SpyObj<ProjectService>;
   const board = { id: 7, projectId: 2, name: 'Backend', defaultBoard: true, columns: [], archived: false, watchedBranches: [], defaultBaseBranch: 'main', githubReauthRequired: false, createdAt: '', updatedAt: '' };
   beforeEach(async () => {
-    github = jasmine.createSpyObj('GithubService', ['settings', 'repositories', 'link', 'unlink', 'sync', 'update']);
+    github = jasmine.createSpyObj('GithubService', ['settings', 'repositories', 'link', 'unlink', 'sync', 'update', 'reconnect']);
     boards = jasmine.createSpyObj('BoardService', ['update', 'delete']);
     members = jasmine.createSpyObj('MemberService', ['importGithub']);
     projects = jasmine.createSpyObj('ProjectService', ['getById']);
@@ -57,5 +57,15 @@ describe('BoardSettingsComponent', () => {
     github.link.and.returnValue(throwError(() => ({ status: 409, message: 'Repositório já vinculado' })));
     const f = create(); f.componentInstance.linkForm.controls.repositoryId.setValue(123); f.componentInstance.link();
     expect(f.componentInstance.error).toBe('Repositório já vinculado'); expect(f.componentInstance.busy).toBeFalse();
+  });
+  it('permite administrador reativar o board suspenso com sua credencial', () => {
+    const suspended = { ...board, githubRepoId: 42, githubReauthRequired: true };
+    const settings = { board: suspended, moveOnCommit: true, moveOnPrOpen: true, moveOnPrMerge: true, importIssues: true, closeIssueOnDone: true, branchPattern: 'feature/task-{id}-{title}' };
+    github.settings.and.returnValue(of(settings));
+    github.reconnect.and.returnValue(of(settings));
+    const f = create(); f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Reativar com meu GitHub');
+    f.componentInstance.reconnect();
+    expect(github.reconnect).toHaveBeenCalledWith(7);
   });
 });

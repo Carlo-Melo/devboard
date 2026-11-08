@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ApiError } from '../../../core/models/api-error.model';
 import { passwordMatchValidator } from '../../../shared/validators/password-match.validator';
+import { safeReturnUrl } from '../../../core/utils/safe-return-url';
 
 type ViewState = 'loading' | 'invalid' | 'form' | 'done';
 
@@ -40,6 +41,8 @@ export class ResetPasswordComponent implements OnInit {
   get f() {
     return this.form.controls;
   }
+
+  get returnUrl(): string | null { return safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')); }
 
   ngOnInit(): void {
     this.token = this.route.snapshot.queryParamMap.get('token') ?? '';
