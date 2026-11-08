@@ -3,11 +3,12 @@ import { RouterOutlet } from '@angular/router';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AppShellComponent } from './shared/components/app-shell/app-shell.component';
+import { LiquidBackgroundComponent } from './shared/components/liquid-background/liquid-background.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, CommonModule, AppShellComponent],
+  imports: [RouterOutlet, CommonModule, AppShellComponent, LiquidBackgroundComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })

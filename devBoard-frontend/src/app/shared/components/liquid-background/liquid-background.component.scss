@@ -1,0 +1,78 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--liquid-background);
+}
+
+canvas { display: none; width: 100%; height: 100%; }
+:host(.is-webgl) canvas { display: block; }
+:host(.is-webgl) .fallback { display: none; }
+.palette-probe { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+
+.fallback { position: absolute; inset: 0; opacity: 0.2; }
+.fog {
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(ellipse at 70% 53%, var(--liquid-fog), transparent 57%);
+}
+.mass, .rim, .core {
+  position: absolute;
+  left: calc(70% - 43vmin);
+  top: calc(47% - 40vmin);
+  width: 86vmin;
+  height: 80vmin;
+  border-radius: 38% 62% 57% 43% / 57% 35% 65% 43%;
+}
+.mass, .rim {
+  background: conic-gradient(from 30deg, var(--liquid-deep), var(--liquid-light),
+    var(--liquid-ambient) 22%, transparent 34%, var(--liquid-deep) 46%,
+    var(--liquid-highlight) 64%, var(--liquid-ambient) 75%, transparent 86%, var(--liquid-deep));
+  animation: membrane-drift 12s ease-in-out infinite alternate;
+}
+.mass { filter: blur(10px); }
+.rim {
+  padding: 2px;
+  filter: blur(1px);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation-direction: alternate-reverse;
+}
+.core {
+  background: radial-gradient(ellipse, var(--liquid-core) 38%, var(--liquid-background) 53%, transparent 69%);
+  filter: blur(5px);
+  transform: scale(0.89);
+}
+:host(.is-paused) .mass, :host(.is-paused) .rim { animation-play-state: paused; }
+:host(.is-disabled) { display: none; }
+
+@keyframes membrane-drift {
+  from {
+    transform: translate(-4%, 4%) rotate(-28deg) scale(0.9, 1);
+    border-radius: 38% 62% 57% 43% / 57% 35% 65% 43%;
+  }
+  to {
+    transform: translate(7%, -6%) rotate(24deg) scale(1.08, 0.86);
+    border-radius: 61% 39% 38% 62% / 35% 59% 41% 65%;
+  }
+}
+
+@media (max-width: 767px) {
+  .fallback { opacity: 0.16; }
+  .mass, .rim, .core {
+    left: calc(86% - 36vmax);
+    top: calc(47% - 32vmax);
+    width: 72vmax;
+    height: 64vmax;
+  }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  :host { display: none; }
+  .mass, .rim { animation: none; }
+}

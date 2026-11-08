@@ -24,6 +24,15 @@
   --color-text-muted: #5E6B66;
   --color-text-on-primary: #06120D;
 
+  // Decorative light uses only the existing brand and background palette.
+  --liquid-background: var(--color-bg-base);
+  --liquid-ambient: var(--color-primary-600);
+  --liquid-deep: color-mix(in srgb, var(--color-bg-base) 85%, var(--color-primary-600));
+  --liquid-light: var(--color-primary-500);
+  --liquid-highlight: color-mix(in srgb, var(--color-primary-500) 80%, var(--color-text-primary));
+  --liquid-fog: color-mix(in srgb, var(--color-bg-base) 70%, var(--color-primary-600));
+  --liquid-core: var(--color-bg-base);
+
   --font-family-base: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --space-1: 4px;
