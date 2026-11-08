@@ -26,13 +26,46 @@
           <h2 class="card-heading">Quadros do projeto</h2><p class="card-intro">Escolha um quadro para acompanhar o trabalho.</p>
           <p class="alert alert-error" role="alert" *ngIf="boardError">{{ boardError }}</p>
           <p role="status" *ngIf="boardMessage">{{ boardMessage }}</p>
-          <div class="member-row board-row" *ngFor="let board of project.boards">
-            <a class="member-info board-link" [routerLink]="['/boards', board.id]">
-              <span>{{ board.name }}</span><span class="pill pill-muted" *ngIf="board.githubLinked">GitHub</span>
-              <span class="pill pill-muted" *ngIf="board.defaultBoard">Padrão</span>
-            </a>
-            <button class="btn-secondary board-archive" type="button" *ngIf="canArchiveBoard(board)" [disabled]="boardBusyId !== null" [attr.aria-label]="'Arquivar board ' + board.name" (click)="archiveBoard(board)">{{ boardBusyId === board.id ? 'Arquivando…' : 'Arquivar board' }}</button>
-          </div>
+          <ng-container *ngFor="let board of project.boards">
+            <div class="member-row board-row">
+              <a class="member-info board-link" [routerLink]="['/boards', board.id]">
+                <span>{{ board.name }}</span><span class="pill pill-muted" *ngIf="board.githubLinked">GitHub</span>
+                <span class="pill pill-muted" *ngIf="board.defaultBoard">Padrão</span>
+              </a>
+              <button class="btn-secondary board-github" type="button" *ngIf="canEdit && !board.githubLinked" [disabled]="repositoryLoading || repositoryLinking || boardBusyId !== null" [attr.aria-expanded]="linkBoardId === board.id" [attr.aria-label]="'Vincular repositório ao quadro ' + board.name" (click)="openRepositoryLink(board)">Vincular repositório</button>
+              <a class="btn-secondary" *ngIf="canEdit && board.githubLinked" [routerLink]="['/boards', board.id, 'settings']">Configurar GitHub</a>
+              <button class="btn-secondary board-archive" type="button" *ngIf="canArchiveBoard(board)" [disabled]="boardBusyId !== null || linkBoardId === board.id" [attr.aria-label]="'Arquivar board ' + board.name" (click)="archiveBoard(board)">{{ boardBusyId === board.id ? 'Arquivando…' : 'Arquivar board' }}</button>
+            </div>
+            <section class="repository-link" *ngIf="linkBoardId === board.id" [attr.aria-label]="'Vincular repositório ao quadro ' + board.name">
+              <p>Escolha um repositório para o quadro {{ board.name }}. Sua conta GitHub precisa estar conectada.</p>
+              <p class="alert alert-error" role="alert" *ngIf="repositoryError">{{ repositoryError }} <a *ngIf="repositoryConnectionHelp" routerLink="/repositories">Conectar conta GitHub</a></p>
+              <form [formGroup]="repositoryForm" (ngSubmit)="linkRepository(board)">
+                <label [attr.id]="'repository-label-' + board.id">Repositório</label>
+                <div class="repository-picker">
+                  <button #repositoryTrigger class="repository-trigger" type="button" [disabled]="repositoryLinking" [attr.aria-labelledby]="'repository-label-' + board.id" [attr.aria-expanded]="repositorySelectorOpen" [attr.aria-controls]="'repository-menu-' + board.id" (click)="repositorySelectorOpen = !repositorySelectorOpen">
+                    <span>{{ selectedRepository?.fullName || 'Selecione um repositório' }}</span><span aria-hidden="true">⌄</span>
+                  </button>
+                  <div class="repository-menu" *ngIf="repositorySelectorOpen" [id]="'repository-menu-' + board.id" role="group" aria-label="Escolher repositório" (keydown.escape)="closeRepositorySelector(repositoryTrigger)">
+                    <div class="repository-search" [formGroup]="repositorySearch">
+                      <input #repositorySearchInput type="search" formControlName="search" aria-label="Buscar repositório" placeholder="Buscar repositório..." autocomplete="off">
+                    </div>
+                    <p class="repository-status" role="status" *ngIf="repositoryLoading">Buscando repositórios…</p>
+                    <p class="repository-status" *ngIf="!repositoryLoading && !repositoryError && !repositories.length">Nenhum repositório encontrado.</p>
+                    <div class="repository-options" *ngIf="!repositoryLoading">
+                      <button class="repository-option" type="button" *ngFor="let repository of repositories" [disabled]="repository.linked" (click)="selectRepository(repository, repositoryTrigger)">{{ repository.fullName }}<span *ngIf="repository.linked"> — já vinculado</span></button>
+                    </div>
+                    <nav class="pagination" *ngIf="!repositoryLoading && repositoryPages > 1" aria-label="Paginação de repositórios">
+                      <button class="btn-secondary" type="button" [disabled]="repositoryPage === 0" (click)="loadRepositories(repositoryPage - 1)">Anterior</button>
+                      <span>{{ repositoryPage + 1 }} / {{ repositoryPages }}</span>
+                      <button class="btn-secondary" type="button" [disabled]="repositoryPage + 1 >= repositoryPages" (click)="loadRepositories(repositoryPage + 1)">Próxima</button>
+                    </nav>
+                  </div>
+                </div>
+                <button class="btn-primary" type="submit" [disabled]="repositoryForm.invalid || repositoryLoading || repositoryLinking">{{ repositoryLinking ? 'Vinculando…' : 'Vincular ao quadro' }}</button>
+              </form>
+              <button class="btn-secondary" type="button" [disabled]="repositoryLinking" (click)="closeRepositoryLink()">Cancelar</button>
+            </section>
+          </ng-container>
           <button class="btn-secondary archived-toggle" type="button" *ngIf="canEdit" [attr.aria-expanded]="showArchivedBoards" aria-controls="archived-boards" (click)="toggleArchivedBoards()">{{ showArchivedBoards ? 'Ocultar arquivados' : 'Ver boards arquivados' }}</button>
           <section id="archived-boards" *ngIf="showArchivedBoards && canEdit" aria-labelledby="archived-boards-title">
             <h3 id="archived-boards-title">Boards arquivados</h3>
