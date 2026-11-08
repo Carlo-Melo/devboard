@@ -35,7 +35,7 @@ public class GithubWebhookService {
         try { repoId = json.readTree(body).path("repository").path("id").asLong(); }
         catch (Exception e) { log.warn("Webhook GitHub descartado: JSON inválido"); return; }
         var board = boards.findByGithubRepoIdAndArchivedFalse(repoId).orElse(null);
-        if (board == null || Boolean.TRUE.equals(board.getProject().getArchived())) {
+        if (board == null || board.isGithubReauthRequired() || Boolean.TRUE.equals(board.getProject().getArchived())) {
             log.info("Webhook GitHub descartado: repositoryId={}", repoId); return;
         }
         int inserted = jdbc.update("INSERT INTO github_deliveries(id, board_id, repository_id, event_type, payload, board_generation) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",

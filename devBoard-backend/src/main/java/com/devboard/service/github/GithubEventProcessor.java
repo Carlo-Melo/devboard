@@ -40,7 +40,7 @@ public class GithubEventProcessor {
         Long boardId = ((Number) row.get("board_id")).longValue();
         Long repoId = ((Number) row.get("repository_id")).longValue();
         Board b = boards.findLockedById(boardId).orElse(null);
-        if (b != null && !Boolean.TRUE.equals(b.getArchived()) && b.getGithubGeneration() == ((Number) row.get("board_generation")).longValue()
+        if (b != null && !Boolean.TRUE.equals(b.getArchived()) && !b.isGithubReauthRequired() && b.getGithubGeneration() == ((Number) row.get("board_generation")).longValue()
                 && repoId.equals(b.getGithubRepoId()) && !Boolean.TRUE.equals(b.getProject().getArchived())) {
             JsonNode payload = json.readTree((String) row.get("payload"));
             switch ((String) row.get("event_type")) {

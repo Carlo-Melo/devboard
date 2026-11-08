@@ -53,9 +53,11 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/auth/github/link", "/api/auth/github/link/**").authenticated()
                         .requestMatchers(
                                 "/api/auth/register",
                                 "/api/auth/login",
+                                "/api/auth/verification/**",
                                 "/api/auth/github/**",
                                 "/api/auth/forgot-password",
                                 "/api/auth/reset-password/**",

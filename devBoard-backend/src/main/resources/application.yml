@@ -65,3 +65,4 @@ app:
 github:
   webhook-secret: ${GITHUB_WEBHOOK_SECRET:}
   webhook-url: ${GITHUB_WEBHOOK_URL:http://localhost:8080/webhook/github}
+  webhook-auto-register: ${GITHUB_WEBHOOK_AUTO_REGISTER:true}

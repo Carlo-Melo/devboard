@@ -43,6 +43,7 @@ class GithubAsyncAuthenticationTest {
         user.setId(1L);
         user.setUsername("async-test");
         user.setEmail("async-test@example.com");
+        user.setEmailVerified(true);
         when(users.findById(1L)).thenReturn(Optional.of(user));
         token = "Bearer " + jwt.generateToken(user);
     }

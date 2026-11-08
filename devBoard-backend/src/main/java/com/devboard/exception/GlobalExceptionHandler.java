@@ -2,6 +2,7 @@ package com.devboard.exception;
 
 import com.devboard.dto.common.ApiError;
 import com.devboard.dto.common.FieldErrorItem;
+import com.devboard.dto.common.MessageResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -80,7 +81,11 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
-    public ResponseEntity<ApiError> handleIntegrity(org.springframework.dao.DataIntegrityViolationException ex, HttpServletRequest request) {
+    public ResponseEntity<?> handleIntegrity(org.springframework.dao.DataIntegrityViolationException ex, HttpServletRequest request) {
+        if ("/api/auth/register".equals(request.getRequestURI())) {
+            return ResponseEntity.status(HttpStatus.CREATED).body(new MessageResponse(true,
+                    "Se for possível concluir o cadastro, enviaremos um código ao email informado."));
+        }
         return build(HttpStatus.CONFLICT, "Vínculo duplicado ou recurso ainda em uso", request, null);
     }
 

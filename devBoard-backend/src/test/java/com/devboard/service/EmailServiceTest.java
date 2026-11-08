@@ -36,7 +36,7 @@ class EmailServiceTest {
         user.setUsername("usuario");
         user.setEmail("destinatario@example.com");
 
-        emailService.sendPasswordResetEmail(user, "token-seguro");
+        emailService.sendPasswordResetEmail(user, "token-seguro", null);
 
         ArgumentCaptor<SimpleMailMessage> messageCaptor = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender).send(messageCaptor.capture());
@@ -44,5 +44,23 @@ class EmailServiceTest {
         assertThat(messageCaptor.getValue().getTo()).containsExactly("destinatario@example.com");
         assertThat(messageCaptor.getValue().getText())
                 .contains("http://localhost:4201/reset-password?token=token-seguro");
+    }
+
+    @Test
+    void recuperacaoPreservaSomenteDestinoInterno() {
+        User user = new User(); user.setId(1L); user.setUsername("usuario"); user.setEmail("destinatario@example.com");
+        emailService.sendPasswordResetEmail(user, "fake-token", "/invites/abc?x=1");
+        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(captor.capture());
+        assertThat(captor.getValue().getText()).contains("returnUrl=%2Finvites%2Fabc%3Fx%3D1");
+    }
+
+    @Test
+    void recuperacaoNaoIncluiDestinoExterno() {
+        User user = new User(); user.setId(1L); user.setUsername("usuario"); user.setEmail("destinatario@example.com");
+        emailService.sendPasswordResetEmail(user, "fake-token", "//example.com");
+        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(captor.capture());
+        assertThat(captor.getValue().getText()).doesNotContain("returnUrl=");
     }
 }

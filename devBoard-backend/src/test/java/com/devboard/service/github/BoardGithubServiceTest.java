@@ -25,7 +25,8 @@ class BoardGithubServiceTest {
     @InjectMocks BoardGithubService service;
     Board board; User user; LinkGithubRequest request;
     @BeforeEach void setup() {
-        user = new User(); user.setId(1L); user.setGithubToken("fake-test-token");
+        user = new User(); user.setId(1L); user.setGithubLinkVerified(true); user.setGithubToken("fake-test-token");
+        lenient().when(users.findLockedById(1L)).thenReturn(Optional.of(user));
         Project p = new Project(); p.setId(10L); p.setOwner(user);
         board = new Board(); board.setId(20L); board.setProject(p);
         request = new LinkGithubRequest(); request.setGithubRepoId(30L);

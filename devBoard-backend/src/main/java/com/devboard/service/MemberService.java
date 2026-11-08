@@ -64,7 +64,7 @@ public class MemberService {
         permissionService.requireRole(projectId, userId, ProjectRole.ADMIN);
         Project project = findProject(projectId);
         User inviter = findUser(userId);
-        String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+        String normalizedEmail = email.trim();
 
         assertEmailCanBeInvited(project, normalizedEmail);
         ProjectInvite invite = projectInviteRepository
@@ -106,7 +106,7 @@ public class MemberService {
         assertInviteUsable(invite);
         User user = findUser(userId);
 
-        if (invite.getType() == InviteType.EMAIL && !invite.getEmail().equalsIgnoreCase(user.getEmail())) {
+        if (invite.getType() == InviteType.EMAIL && (!user.isEmailVerified() || !userRepository.sameEmail(invite.getEmail(), user.getEmail()))) {
             throw new AccessDeniedException("Este convite pertence a outro email");
         }
         if (invite.getProject().getOwner().getId().equals(userId)
@@ -202,6 +202,9 @@ public class MemberService {
         if (!board.hasGithubRepo()) {
             throw new InvalidRequestException("Quadro não possui repositório GitHub vinculado");
         }
+        if (board.isGithubReauthRequired()) {
+            throw new ConflictException("Integração suspensa; reconecte o GitHub ao board.");
+        }
         User inviter = findUser(userId);
         if (inviter.getGithubToken() == null) {
             throw new UnauthorizedException("GitHub não conectado");
@@ -219,11 +222,9 @@ public class MemberService {
             if (!selected.test(collaborator)) {
                 continue;
             }
-            User user = userRepository.findByGithubId(collaborator.id()).orElse(null);
-            String email = collaborator.email() == null ? null : collaborator.email().trim().toLowerCase(Locale.ROOT);
-            if (user == null && email != null && !email.isBlank()) {
-                user = userRepository.findByEmail(email).orElse(null);
-            }
+            User user = userRepository.findByGithubId(collaborator.id())
+                    .filter(User::isGithubLinkVerified).filter(User::isEmailVerified).orElse(null);
+            String email = collaborator.email() == null ? null : collaborator.email().trim();
             if (user != null) {
                 if (project.getOwner().getId().equals(user.getId())
                         || projectMemberRepository.existsByProjectIdAndUserId(projectId, user.getId())) {
@@ -278,11 +279,15 @@ public class MemberService {
     }
 
     private boolean canInviteEmail(Project project, String email) {
-        if (project.getOwner().getEmail().equalsIgnoreCase(email)) {
-            return false;
-        }
-        return projectMemberRepository.findWithUsersByProjectIdOrderByJoinedAtAsc(project.getId()).stream()
-                .noneMatch(member -> member.getUser().getEmail().equalsIgnoreCase(email));
+        var members = projectMemberRepository.findWithUsersByProjectIdOrderByJoinedAtAsc(project.getId());
+        boolean emailAlreadyPresent = userRepository.sameEmail(project.getOwner().getEmail(), email)
+                || members.stream().anyMatch(member -> userRepository.sameEmail(member.getUser().getEmail(), email));
+        if (!emailAlreadyPresent) return true;
+        // O mesmo endereço pode identificar duas contas independentes. Um convite
+        // de uso único é aceito pela conta autenticada, nunca por ambas.
+        return userRepository.findAccountsByNormalizedEmail(email).stream()
+                .anyMatch(user -> !user.getId().equals(project.getOwner().getId())
+                        && members.stream().noneMatch(member -> member.getUser().getId().equals(user.getId())));
     }
 
     private void assertInviteUsable(ProjectInvite invite) {

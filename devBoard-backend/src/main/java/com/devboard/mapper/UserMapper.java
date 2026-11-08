@@ -15,7 +15,7 @@ public class UserMapper {
                 .fullName(user.getFullName())
                 .avatarUrl(user.getAvatarUrl())
                 .authProvider(user.getAuthProvider().name())
-                .githubConnected(user.getGithubId() != null)
+                .githubConnected(user.isGithubLinkVerified() && user.getGithubToken() != null)
                 .build();
     }
 }

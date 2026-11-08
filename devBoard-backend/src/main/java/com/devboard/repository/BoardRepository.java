@@ -21,6 +21,10 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
 
     Optional<Board> findByGithubRepoId(Long githubRepoId);
     boolean existsByGithubRepoId(Long githubRepoId);
+    boolean existsByGithubUserIdAndGithubRepoIdIsNotNull(Long userId);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select b from Board b where b.githubUser.id = :userId and b.githubRepoId is not null order by b.id")
+    List<Board> findLockedByGithubUserId(@org.springframework.data.repository.query.Param("userId") Long userId);
     Optional<Board> findByGithubRepoIdAndArchivedFalse(Long githubRepoId);
     boolean existsByGithubRepoIdAndArchivedFalse(Long githubRepoId);
     @org.springframework.data.jpa.repository.Query("select b.githubRepoId from Board b where b.archived = false and b.githubRepoId in :ids")

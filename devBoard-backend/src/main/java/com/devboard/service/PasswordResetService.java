@@ -41,12 +41,17 @@ public class PasswordResetService {
     private int maxAttempts;
 
     @Transactional
-    public void forgotPassword(String email) {
-        userRepository.findByEmail(email).ifPresent(user -> {
-            if (user.getPassword() == null) {
-                return;
-            }
+    public void forgotPassword(String email, String returnUrl) {
+        sendReset(userRepository.findByNormalizedEmail(email), returnUrl);
+    }
 
+    @Transactional
+    public void forgotPassword(String email, String returnUrl, com.devboard.entity.enums.AuthProvider provider) {
+        sendReset(userRepository.findByNormalizedEmailAndProvider(email, provider), returnUrl);
+    }
+
+    private void sendReset(java.util.Optional<User> account, String returnUrl) {
+        account.ifPresent(user -> {
             invalidatePendingTokens(user);
 
             String rawToken = HashUtil.generateSecureToken();
@@ -56,7 +61,7 @@ public class PasswordResetService {
             token.setExpiresAt(LocalDateTime.now().plusHours(expirationHours));
             tokenRepository.save(token);
 
-            emailService.sendPasswordResetEmail(user, rawToken);
+            emailService.sendPasswordResetEmail(user, rawToken, returnUrl);
             log.info("Token de recuperação de senha criado: userId={}", user.getId());
         });
     }

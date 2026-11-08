@@ -1,6 +1,8 @@
 package com.devboard.service.github;
 
 import com.devboard.async.GithubEventListener;
+import com.devboard.async.GithubHookCleanupListener;
+import com.devboard.event.GithubJobEvent;
 import com.devboard.dto.board.*;
 import com.devboard.dto.project.CreateProjectRequest;
 import com.devboard.dto.task.*;
@@ -35,12 +37,15 @@ class BoardGithubIntegrationTest {
     @Autowired UserRepository users; @Autowired ProjectService projects; @Autowired BoardService boards;
     @Autowired BoardGithubService github; @Autowired TaskService tasks; @Autowired GithubEventProcessor processor;
     @Autowired JwtTokenProvider jwt; @Autowired TransactionTemplate transaction;
+    @Autowired ProjectInviteRepository invites;
+    @Autowired GithubOAuthService oauth; @Autowired GithubJobService jobs; @Autowired GithubHookCleanupService cleanup;
     @MockBean GithubRepositoryClient client;
     @MockBean GithubEventListener listener;
+    @MockBean GithubHookCleanupListener cleanupListener;
     User owner; Long projectId, boardId, repoId; String token;
     @BeforeEach void setup() {
         String suffix = UUID.randomUUID().toString().substring(0,12);
-        User u = new User(); u.setUsername("board-"+suffix); u.setEmail(suffix+"@example.com"); u.setGithubToken("fake-test-token"); owner=users.save(u);
+        User u = new User(); u.setUsername("board-"+suffix); u.setEmail(suffix+"@example.com"); u.setEmailVerified(true); u.setGithubLinkVerified(true); u.setPassword("hash"); u.setGithubToken("fake-test-token"); owner=users.save(u);
         token = "Bearer " + jwt.generateToken(owner);
         CreateProjectRequest p = new CreateProjectRequest(); p.setName("Projeto " + suffix);
         var created = projects.create(p, owner.getId()); projectId=created.getId(); boardId=created.getBoards().get(0).getId(); repoId=100000L+boardId;
@@ -120,8 +125,61 @@ class BoardGithubIntegrationTest {
         projects.archive(projectId,owner.getId());
         send(UUID.randomUUID().toString(),"push",Map.of("repository",Map.of("id",repoId)));
     }
+    @Test void desconectarSuspendeWebhooksEJobsEPermiteReativarSemApagarDados() throws Exception {
+        Long task=task(boardId);
+        String old=UUID.randomUUID().toString();
+        send(old,"push",Map.of("repository",Map.of("id",repoId),"ref","refs/heads/topic","commits",List.of(Map.of("id","a","message","closes #"+task))));
+        long generation=jdbc.queryForObject("select github_generation from boards where id=?",Long.class,boardId);
+        jdbc.update("update boards set github_hook_id=123 where id=?",boardId);
+        oauth.disconnect(owner.getId());
+        processor.process(old);
+        assertThat(tasks.getById(task,owner.getId()).getColumnName()).isEqualTo("Backlog");
+        String after=UUID.randomUUID().toString();
+        send(after,"push",Map.of("repository",Map.of("id",repoId),"ref","refs/heads/topic","commits",List.of()));
+        assertThat(jdbc.queryForObject("select count(*) from github_deliveries where id=?",Integer.class,after)).isZero();
+        assertThat(jdbc.queryForObject("select github_reauth_required from boards where id=?",Boolean.class,boardId)).isTrue();
+        Long cleanupId=jdbc.queryForObject("select id from github_hook_cleanups where board_id=? order by id desc limit 1",Long.class,boardId);
+        transaction.executeWithoutResult(status -> { User u=users.findById(owner.getId()).orElseThrow(); u.setGithubLinkVerified(true); u.setGithubToken("fake-test-token"); });
+        jobs.execute(new GithubJobEvent("LINK",boardId,repoId,owner.getId(),null,null,null,generation));
+        verify(client, never()).registerHook(anyString(), anyLong(), anyString(), anyString());
+        github.reconnect(boardId,owner.getId());
+        cleanup.process(cleanupId);
+        assertThat(jdbc.queryForObject("select status from github_hook_cleanups where id=?",String.class,cleanupId)).isEqualTo("SKIPPED");
+        verify(client, never()).removeHook(anyString(),anyLong(),any(),anyString());
+        assertThat(jdbc.queryForObject("select github_reauth_required from boards where id=?",Boolean.class,boardId)).isFalse();
+    }
+    @Test void falhaRemocaoRemotaMantemBoardSuspensoEAcompanhamentoDeTentativas() {
+        jdbc.update("update boards set github_hook_id=123 where id=?",boardId);
+        oauth.disconnect(owner.getId());
+        Long cleanupId=jdbc.queryForObject("select id from github_hook_cleanups where board_id=? order by id desc limit 1",Long.class,boardId);
+        doThrow(new ExternalServiceException("indisponível")).when(client).removeHook(anyString(),eq(repoId),eq(123L),anyString());
+        cleanup.process(cleanupId); cleanup.process(cleanupId); cleanup.process(cleanupId);
+        assertThat(jdbc.queryForObject("select attempts from github_hook_cleanups where id=?",Integer.class,cleanupId)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select status from github_hook_cleanups where id=?",String.class,cleanupId)).isEqualTo("FAILED");
+        assertThat(jdbc.queryForObject("select github_reauth_required from boards where id=?",Boolean.class,boardId)).isTrue();
+        assertThat(jdbc.queryForObject("select encrypted_token from github_hook_cleanups where id=?",String.class,cleanupId)).isNull();
+    }
+    @Test void limpezaRemoveHookRemotoSemReativarBoard() {
+        jdbc.update("update boards set github_hook_id=123 where id=?",boardId);
+        oauth.disconnect(owner.getId());
+        Long cleanupId=jdbc.queryForObject("select id from github_hook_cleanups where board_id=? order by id desc limit 1",Long.class,boardId);
+        cleanup.process(cleanupId);
+        verify(client).removeHook(eq("fake-test-token"),eq(repoId),eq(123L),anyString());
+        assertThat(jdbc.queryForObject("select status from github_hook_cleanups where id=?",String.class,cleanupId)).isEqualTo("DONE");
+        assertThat(jdbc.queryForObject("select encrypted_token from github_hook_cleanups where id=?",String.class,cleanupId)).isNull();
+        assertThat(jdbc.queryForObject("select github_reauth_required from boards where id=?",Boolean.class,boardId)).isTrue();
+    }
+    @Test void conviteReutilizaMesmoEnderecoComGrafiaDiferente() {
+        String inviteToken = UUID.randomUUID().toString();
+        jdbc.update("insert into project_invites(project_id,type,email,role,token,invited_by_id,expires_at) values (?,'EMAIL',?,'VIEWER',?,?,now()+interval '1 day')",
+                projectId, "Pessoa@Example.com", inviteToken, owner.getId());
+        assertThat(invites.findFirstByProjectIdAndTypeAndEmailIgnoreCaseAndStatusOrderByCreatedAtDesc(
+                projectId, InviteType.EMAIL, "pessoa@example.COM", InviteStatus.PENDING))
+                .isPresent().get().extracting(ProjectInvite::getToken).isEqualTo(inviteToken);
+        assertThat(users.sameEmail("Pessoa@Example.com", " pessoa@example.COM ")).isTrue();
+    }
     @Test void permissoes_deveNegarViewerENaoMembro() throws Exception {
-        User u=new User(); String unique=UUID.randomUUID().toString(); u.setUsername(unique);u.setEmail(unique+"@example.com");u=users.save(u);
+        User u=new User(); String unique=UUID.randomUUID().toString(); u.setUsername(unique);u.setEmail(unique+"@example.com");u.setEmailVerified(true);u=users.save(u);
         String viewer="Bearer "+jwt.generateToken(u);
         mvc.perform(get("/api/boards/"+boardId+"/github-settings").header("Authorization",viewer)).andExpect(status().isNotFound());
         jdbc.update("INSERT INTO project_members(project_id,user_id,role) VALUES (?,?,'VIEWER')",projectId,u.getId());

@@ -6,6 +6,7 @@ import com.devboard.event.*;
 import com.devboard.exception.*;
 import com.devboard.repository.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -13,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.*;
 
-@Service @RequiredArgsConstructor
+@Service @RequiredArgsConstructor @Slf4j
 public class GithubJobService {
     private final BoardRepository boards;
     private final TaskRepository tasks;
@@ -26,9 +27,12 @@ public class GithubJobService {
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Value("${github.webhook-url:http://localhost:8080/webhook/github}") private String webhookUrl;
     @Value("${github.webhook-secret:}") private String webhookSecret;
+    @Value("${github.webhook-auto-register:true}") private boolean webhookAutoRegister = true;
 
     @Transactional
     public void execute(GithubJobEvent job) {
+        // CLI-owned hooks have no application hook ID and must not be removed by URL.
+        if (job.operation().equals("REMOVE") && !webhookAutoRegister && job.hookId() == null) return;
         // Serialize external hook operations for the same repository, including delayed removals.
         jdbc.queryForList("SELECT pg_advisory_xact_lock(?)", job.repositoryId());
         User actor = users.findById(job.userId()).orElseThrow(() -> new UnauthorizedException("Usuário GitHub indisponível"));
@@ -40,11 +44,15 @@ public class GithubJobService {
             client.removeHook(token, job.repositoryId(), job.hookId(), webhookUrl); return;
         }
         Board b = boards.findLockedById(job.boardId()).orElse(null);
-        if (b == null || Boolean.TRUE.equals(b.getArchived()) || b.getGithubGeneration() != job.generation()
+        if (b == null || Boolean.TRUE.equals(b.getArchived()) || b.isGithubReauthRequired() || b.getGithubGeneration() != job.generation()
                 || !Objects.equals(b.getGithubRepoId(), job.repositoryId()) || Boolean.TRUE.equals(b.getProject().getArchived())) return;
         if (job.operation().equals("LINK")) {
             if (webhookSecret.isBlank()) throw new InvalidRequestException("Segredo do webhook não configurado");
-            b.setGithubHookId(client.registerHook(token, job.repositoryId(), webhookUrl, webhookSecret));
+            if (webhookAutoRegister) {
+                b.setGithubHookId(client.registerHook(token, job.repositoryId(), webhookUrl, webhookSecret));
+            } else {
+                log.info("Registro automático de webhook desativado; use o encaminhamento local: boardId={}", b.getId());
+            }
         }
         if (job.operation().equals("LINK") || job.operation().equals("SYNC")) {
             for (var issue : client.issues(token, job.repositoryId())) processor.issue(b, issue, "sync");

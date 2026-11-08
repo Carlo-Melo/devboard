@@ -5,6 +5,7 @@ import com.devboard.dto.auth.ChangePasswordRequest;
 import com.devboard.dto.auth.LoginRequest;
 import com.devboard.dto.auth.RegisterRequest;
 import com.devboard.dto.auth.UpdateProfileRequest;
+import com.devboard.dto.common.MessageResponse;
 import com.devboard.entity.User;
 import com.devboard.entity.enums.AuthProvider;
 import com.devboard.exception.ConflictException;
@@ -47,6 +48,9 @@ class AuthServiceTest {
     @Mock
     private UserMapper userMapper;
 
+    @Mock
+    private EmailVerificationService emailVerificationService;
+
     @InjectMocks
     private AuthService authService;
 
@@ -70,7 +74,7 @@ class AuthServiceTest {
     @Test
     void register_deveCriarUsuarioERetornarToken_quandoDadosValidos() {
         when(userRepository.existsByUsername("joao_dev")).thenReturn(false);
-        when(userRepository.existsByEmail("joao@example.com")).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase("joao@example.com")).thenReturn(false);
         when(passwordEncoder.encode("SecurePass123")).thenReturn("hash-fake");
 
         User saved = new User();
@@ -79,36 +83,31 @@ class AuthServiceTest {
         saved.setEmail("joao@example.com");
         when(userRepository.save(any(User.class))).thenReturn(saved);
 
-        AuthResponse response = authService.register(registerRequest);
+        MessageResponse response = authService.register(registerRequest);
 
-        assertThat(response.getToken()).isEqualTo("token-fake");
-        assertThat(response.getUser().getUsername()).isEqualTo("joao_dev");
+        assertThat(response.isSuccess()).isTrue();
         verify(userRepository).save(any(User.class));
+        verify(emailVerificationService).issue(saved);
     }
 
     @Test
     void register_deveLancarConflict_quandoUsernameJaExiste() {
         when(userRepository.existsByUsername("joao_dev")).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.register(registerRequest))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("Username");
+        assertThat(authService.register(registerRequest).isSuccess()).isTrue();
     }
 
     @Test
     void register_deveLancarConflict_quandoEmailJaExiste() {
-        when(userRepository.existsByUsername("joao_dev")).thenReturn(false);
-        when(userRepository.existsByEmail("joao@example.com")).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCase("joao@example.com")).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.register(registerRequest))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("Email");
+        assertThat(authService.register(registerRequest).isSuccess()).isTrue();
     }
 
     @Test
     void login_deveAutenticar_quandoIdentificadorEhEmail() {
         User user = traditionalUser();
-        when(userRepository.findByEmail("joao@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByNormalizedEmail("joao@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("SecurePass123", "hash-fake")).thenReturn(true);
 
         LoginRequest request = new LoginRequest();
@@ -137,7 +136,7 @@ class AuthServiceTest {
 
     @Test
     void login_deveLancarUnauthorized_quandoUsuarioNaoExiste() {
-        when(userRepository.findByEmail("ninguem@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByNormalizedEmail("ninguem@example.com")).thenReturn(Optional.empty());
 
         LoginRequest request = new LoginRequest();
         request.setEmailOrUsername("ninguem@example.com");
@@ -151,7 +150,7 @@ class AuthServiceTest {
     @Test
     void login_deveLancarUnauthorizedComMensagemIdentica_quandoSenhaErrada() {
         User user = traditionalUser();
-        when(userRepository.findByEmail("joao@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByNormalizedEmail("joao@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("errada", "hash-fake")).thenReturn(false);
 
         LoginRequest request = new LoginRequest();
@@ -171,7 +170,7 @@ class AuthServiceTest {
         user.setUsername("gh_user");
         user.setAuthProvider(AuthProvider.GITHUB);
         user.setPassword(null);
-        when(userRepository.findByEmail("gh@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByNormalizedEmail("gh@example.com")).thenReturn(Optional.of(user));
 
         LoginRequest request = new LoginRequest();
         request.setEmailOrUsername("gh@example.com");
@@ -179,7 +178,7 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.login(request))
                 .isInstanceOf(UnauthorizedException.class)
-                .hasMessageContaining("GitHub");
+                .hasMessage("Credenciais inválidas");
     }
 
     @Test
@@ -252,6 +251,7 @@ class AuthServiceTest {
         user.setEmail("joao@example.com");
         user.setPassword("hash-fake");
         user.setAuthProvider(AuthProvider.TRADITIONAL);
+        user.setEmailVerified(true);
         return user;
     }
 }

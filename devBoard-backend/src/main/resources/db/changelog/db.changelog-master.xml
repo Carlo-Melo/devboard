@@ -15,4 +15,12 @@
     <include file="db/changelog/V7__project_labels_board_mappings.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/V8__archive_boards.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/V9__board_github_generation.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V10__email_verification.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V11__email_lookup_index.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V12__quarantine_github_links.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V13__unique_normalized_user_email.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V14__github_hook_cleanup.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V15__suspend_unverified_github_boards.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V16__separate_login_accounts.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V17__repair_unverified_github_links.sql" relativeToChangelogFile="false"/>
 </databaseChangeLog>

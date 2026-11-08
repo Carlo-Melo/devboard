@@ -80,10 +80,10 @@ public class BoardGithubService {
     }
     @Transactional
     public GithubSettingsResponse link(Long boardId, LinkGithubRequest request, Long userId) {
+        User user = users.findLockedById(userId).orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
         Board b = board(boardId, userId, ProjectRole.ADMIN);
         if (b.hasGithubRepo()) throw new ConflictException("Board já possui repositório vinculado");
         if (boards.existsByGithubRepoIdAndArchivedFalse(request.getGithubRepoId())) throw new ConflictException("Repositório já vinculado a outro board");
-        User user = user(userId);
         if (user.getGithubToken() == null) throw new AccessDeniedException("GitHub não conectado");
         var repo = client.repository(user.getGithubToken(), request.getGithubRepoId());
         if (!repo.writable()) throw new AccessDeniedException("Acesso de escrita ao repositório é necessário");
@@ -117,7 +117,23 @@ public class BoardGithubService {
     public void sync(Long boardId, Long userId) {
         Board b = board(boardId, userId, ProjectRole.DEVELOPER);
         if (!b.hasGithubRepo()) throw new InvalidRequestException("Board sem repositório vinculado");
+        if (b.isGithubReauthRequired()) throw new ConflictException("Integração suspensa; reconecte o GitHub ao board.");
         events.publishEvent(new GithubJobEvent("SYNC", boardId, b.getGithubRepoId(), userId, b.getGithubHookId(), null, null, b.getGithubGeneration()));
+    }
+
+    @Transactional
+    public GithubSettingsResponse reconnect(Long boardId, Long userId) {
+        User actor = users.findLockedById(userId).orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
+        Board b = board(boardId, userId, ProjectRole.ADMIN);
+        if (!b.hasGithubRepo() || !b.isGithubReauthRequired()) throw new ConflictException("Board não precisa de reconexão GitHub.");
+        if (actor.getGithubToken() == null) throw new AccessDeniedException("GitHub não conectado");
+        var repo = client.repository(actor.getGithubToken(), b.getGithubRepoId());
+        if (!repo.writable()) throw new AccessDeniedException("Acesso de escrita ao repositório é necessário");
+        b.setGithubUser(actor);
+        b.setGithubGeneration(b.getGithubGeneration() + 1);
+        b.setGithubReauthRequired(false);
+        events.publishEvent(new GithubJobEvent("LINK", b.getId(), b.getGithubRepoId(), userId, null, null, null, b.getGithubGeneration()));
+        return mapper.settings(b);
     }
     @Transactional(readOnly = true)
     public GithubSettingsResponse settings(Long boardId, Long userId) {
