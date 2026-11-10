@@ -44,6 +44,10 @@ public class BoardGithubController {
     public ResponseEntity<Void> unlink(@PathVariable Long boardId, @AuthenticationPrincipal SecurityUser u) {
         service.unlink(boardId, u.getId()); return ResponseEntity.noContent().build();
     }
+    @PostMapping("/api/boards/{boardId}/reconnect-github")
+    public Callable<GithubSettingsResponse> reconnect(@PathVariable Long boardId, @AuthenticationPrincipal SecurityUser u) {
+        return () -> service.reconnect(boardId, u.getId());
+    }
     @PostMapping("/api/boards/{boardId}/sync-github")
     @RateLimit(key = "#boardId", limit = 1, window = 300)
     public ResponseEntity<Void> sync(@PathVariable Long boardId, @AuthenticationPrincipal SecurityUser u) {

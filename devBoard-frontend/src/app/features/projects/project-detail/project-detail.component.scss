@@ -67,6 +67,73 @@
 }
  .board-row { gap: 12px; flex-wrap: wrap; }
  .board-row .member-info { flex: 1; min-width: 140px; flex-wrap: wrap; }
+ .repository-link {
+   display: grid;
+   gap: var(--space-3);
+   padding: var(--space-4);
+   border: 1px solid var(--color-border-subtle);
+   border-radius: 10px;
+
+   form { display: grid; gap: var(--space-2); }
+   input { width: 100%; }
+   button { justify-self: start; }
+   p { margin: 0; }
+   .pagination { display: flex; align-items: center; gap: var(--space-2); }
+ }
+ .repository-picker { position: relative; width: 100%; }
+ .repository-trigger {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: 12px;
+   width: 100%;
+   padding: 11px 14px;
+   border: 1px solid #35473e;
+   border-radius: 9px;
+   background: #101a16;
+   color: #e7efeb;
+   text-align: left;
+   font: inherit;
+   cursor: pointer;
+ }
+ .repository-menu {
+   position: absolute;
+   z-index: 10;
+   top: calc(100% + 4px);
+   left: 0;
+   width: 100%;
+   overflow: hidden;
+   border: 1px solid #35473e;
+   border-radius: 10px;
+   background: #15211b;
+   box-shadow: 0 14px 35px #0008;
+ }
+ .repository-search { padding: 8px; border-bottom: 1px solid #35473e; }
+ .repository-search input {
+   padding: 10px 12px;
+   border: 1px solid #35473e;
+   border-radius: 7px;
+   background: #0e1813;
+   color: #e7efeb;
+   font: inherit;
+ }
+ .repository-options { max-height: 220px; overflow-y: auto; }
+ .repository-option {
+   display: block;
+   width: 100%;
+   padding: 10px 14px;
+   border: 0;
+   background: transparent;
+   color: #e7efeb;
+   text-align: left;
+   font: inherit;
+   cursor: pointer;
+ }
+ .repository-option:hover, .repository-option:focus-visible { background: #283e32; }
+ .repository-option:disabled { color: #82948a; cursor: not-allowed; }
+ .repository-status { padding: 12px 14px; color: #a9bbb1; }
+ .repository-menu .pagination { justify-content: space-between; padding: 8px; border-top: 1px solid #35473e; }
+ .repository-trigger:focus-visible, .repository-search input:focus-visible, .repository-option:focus-visible { outline: 2px solid #7bd9bd; outline-offset: -2px; }
  .archived-toggle { margin-top: 16px; }
  #archived-boards { margin-top: 20px; }
  #archived-boards p { margin: 8px 0; }

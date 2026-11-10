@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BoardResponse } from '../../../core/models/board.models';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -6,8 +6,11 @@ import { BoardService } from '../../../core/services/board.service';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProjectService } from '../../../core/services/project.service';
-import { ProjectResponse } from '../../../core/models/project.models';
+import { BoardSummaryResponse, ProjectResponse } from '../../../core/models/project.models';
 import { ApiError } from '../../../core/models/api-error.model';
+import { GithubRepoResponse } from '../../../core/models/github.models';
+import { GithubService } from '../../../core/services/github.service';
+import { EMPTY, Subject, catchError, map, of, switchMap, timer } from 'rxjs';
 
 @Component({
   selector: 'app-project-detail',
@@ -18,6 +21,10 @@ import { ApiError } from '../../../core/models/api-error.model';
 })
 export class ProjectDetailComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly repositoryRequests = new Subject<{ search: string; page: number; delay: number } | null>();
+  @ViewChild('repositorySearchInput') set searchInput(input: ElementRef<HTMLInputElement> | undefined) {
+    input?.nativeElement.focus();
+  }
   showArchivedBoards = false;
   archivedBoards: BoardResponse[] = [];
   archivedPage = 0;
@@ -26,6 +33,18 @@ export class ProjectDetailComponent implements OnInit {
   boardBusyId: number | null = null;
   boardError: string | null = null;
   boardMessage: string | null = null;
+  linkBoardId: number | null = null;
+  repositories: GithubRepoResponse[] = [];
+  repositoryPage = 0;
+  repositoryPages = 0;
+  repositoryLoading = false;
+  repositoryLinking = false;
+  repositoryError: string | null = null;
+  repositoryConnectionHelp = false;
+  repositorySelectorOpen = false;
+  selectedRepository: GithubRepoResponse | null = null;
+  readonly repositorySearch = this.fb.nonNullable.group({ search: [''] });
+  readonly repositoryForm = this.fb.group({ repositoryId: [null as number | null, Validators.required] });
 
   readonly boardForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(100)]], description: [''] });
   creatingBoard = false;
@@ -37,6 +56,7 @@ export class ProjectDetailComponent implements OnInit {
   constructor(
     private projectService: ProjectService,
     private boards: BoardService,
+    private github: GithubService,
     private fb: FormBuilder,
     private route: ActivatedRoute,
     private router: Router
@@ -51,6 +71,31 @@ export class ProjectDetailComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.repositoryRequests.pipe(
+      switchMap(request => request === null ? EMPTY : (request.delay ? timer(request.delay) : of(0)).pipe(
+        switchMap(() => this.github.availableRepositories(request.search, request.page, 20)),
+        map(result => ({ result, error: null as ApiError | null })),
+        catchError((error: ApiError) => of({ result: null, error }))
+      )),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(({ result, error }) => {
+      this.repositoryLoading = false;
+      if (result) {
+        this.repositories = result.content;
+        this.repositoryPage = result.page;
+        this.repositoryPages = result.totalPages;
+      } else if (error) {
+        this.repositories = [];
+        this.repositoryError = error.message;
+        this.repositoryConnectionHelp = error.status === 403;
+      }
+    });
+    this.repositorySearch.controls.search.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.linkBoardId === null) return;
+      this.selectedRepository = null;
+      this.repositoryForm.reset();
+      this.loadRepositories(0, 300);
+    });
     const id = Number(this.route.snapshot.paramMap.get('id'));
     this.load(id);
   }
@@ -100,6 +145,68 @@ export class ProjectDetailComponent implements OnInit {
 
   initials(name: string): string {
     return name.slice(0, 2).toUpperCase();
+  }
+
+  openRepositoryLink(board: BoardSummaryResponse): void {
+    if (!this.canEdit || board.githubLinked || this.repositoryLoading || this.repositoryLinking) return;
+    this.linkBoardId = board.id;
+    this.boardMessage = null;
+    this.repositories = [];
+    this.repositorySelectorOpen = false;
+    this.selectedRepository = null;
+    this.repositorySearch.reset({ search: '' }, { emitEvent: false });
+    this.repositoryForm.reset();
+    this.loadRepositories(0);
+  }
+
+  closeRepositoryLink(): void {
+    if (this.repositoryLinking) return;
+    this.repositoryRequests.next(null);
+    this.repositoryLoading = false;
+    this.repositorySelectorOpen = false;
+    this.linkBoardId = null;
+    this.repositoryError = null;
+  }
+
+  loadRepositories(page: number, delay = 0): void {
+    if (this.linkBoardId === null || this.repositoryLinking || page < 0) return;
+    this.repositoryLoading = true;
+    this.repositoryError = null;
+    this.repositoryConnectionHelp = false;
+    this.repositories = [];
+    this.repositoryRequests.next({ search: this.repositorySearch.getRawValue().search.trim(), page, delay });
+  }
+
+  selectRepository(repository: GithubRepoResponse, trigger: HTMLButtonElement): void {
+    if (repository.linked || this.repositoryLinking) return;
+    this.selectedRepository = repository;
+    this.repositoryForm.controls.repositoryId.setValue(repository.id);
+    this.closeRepositorySelector(trigger);
+  }
+
+  closeRepositorySelector(trigger: HTMLButtonElement): void {
+    this.repositorySelectorOpen = false;
+    trigger.focus();
+  }
+
+  linkRepository(board: BoardSummaryResponse): void {
+    if (!this.canEdit || board.githubLinked || this.linkBoardId !== board.id || this.repositoryForm.invalid || this.repositoryLoading || this.repositoryLinking) return;
+    const repository = this.selectedRepository;
+    if (repository?.id !== this.repositoryForm.value.repositoryId || repository?.linked) return;
+    if (!repository) return;
+    this.repositoryLinking = true;
+    this.repositoryError = null;
+    this.repositoryConnectionHelp = false;
+    this.github.link(board.id, repository.id, repository.defaultBranch || 'main', [])
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          board.githubLinked = true;
+          this.repositoryLinking = false;
+          this.linkBoardId = null;
+          this.boardMessage = `Repositório ${repository.fullName} vinculado ao quadro "${board.name}". A sincronização inicial foi agendada.`;
+        },
+        error: (error: ApiError) => { this.repositoryLinking = false; this.repositoryError = error.message; }
+      });
   }
 
   canArchiveBoard(board: { name: string; defaultBoard: boolean }): boolean {

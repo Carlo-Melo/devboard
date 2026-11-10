@@ -120,6 +120,7 @@ Todos exigem autenticação e vínculo com o projeto da tarefa.
 2. Insere a tarefa ao final da coluna.
 3. Registra atividade de criação.
 4. Notifica o responsável, se houver e se for diferente do criador.
+5. Se criada em coluna de papel `BACKLOG`, com repositório ativo e automação habilitada, agenda a criação de issue após o commit conforme [spec-github-issue-automatica.md](spec-github-issue-automatica.md). A resposta confirma a criação local da tarefa; a criação remota é assíncrona e pode falhar sem desfazer a tarefa.
 
 **Saída (201)**: tarefa criada
 
@@ -280,6 +281,7 @@ Este fluxo é deliberadamente idêntico ao anterior do ponto de vista do quadro 
 ## 7. CRITÉRIOS DE ACEITE
 
 - [ ] Tarefa é criada apenas com coluna e título
+- [ ] A criação automática e opcional de issue para tarefa nova no Backlog atende a `spec-github-issue-automatica.md`, inclusive quando a tarefa é criada rapidamente no quadro
 - [ ] Responsável fora do projeto é rejeitado
 - [ ] Tarefa entra ao final da coluna escolhida
 - [ ] Mover tarefa reordena corretamente origem e destino, sem lacunas de posição

@@ -1,11 +1,11 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { ApiError } from '../../../core/models/api-error.model';
-import { UserResponse } from '../../../core/models/auth.models';
 import { passwordMatchValidator } from '../../../shared/validators/password-match.validator';
+import { safeReturnUrl } from '../../../core/utils/safe-return-url';
 
 @Component({
   selector: 'app-register',
@@ -19,11 +19,12 @@ export class RegisterComponent {
   registerForm: FormGroup;
   isLoading = false;
   errorMessage: string | null = null;
-  registeredUser: UserResponse | null = null;
 
   constructor(
     private fb: FormBuilder,
-    private authService: AuthService
+    private authService: AuthService,
+    private router: Router,
+    private route: ActivatedRoute
   ) {
     this.registerForm = this.fb.group(
       {
@@ -54,10 +55,11 @@ export class RegisterComponent {
     const request = { ...rest, confirmPassword };
 
     this.authService.register(request).subscribe({
-      next: (response) => {
+      next: () => {
         this.isLoading = false;
-        this.registeredUser = response.user;
-        this.registerForm.reset();
+        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+        const safeReturn = safeReturnUrl(returnUrl);
+        this.router.navigate(['/verify-email'], { queryParams: { email: request.email, returnUrl: safeReturn } });
       },
       error: (err: ApiError) => {
         this.isLoading = false;

@@ -39,6 +39,7 @@ claude.md/agents.md
           │      └── spec-tasks.md     ← depende de quadro
           │             │
           │             ├── spec-github-integration.md
+          │             │      └── spec-github-issue-automatica.md
           │             └── spec-labels-search.md
           │
           ├── spec-members.md
@@ -60,6 +61,7 @@ claude.md/agents.md
 | 6 | `spec-members.md` | convites, papéis, matriz de permissões |
 | 7 | `spec-labels-search.md` | labels, busca, filtros combinados |
 | 8 | `spec-notifications.md` | notificações e histórico de atividades |
+| 9 | [`spec-github-issue-automatica.md`](spec-github-issue-automatica.md) | criação assíncrona e opcional de issue ao criar tarefa no Backlog |
 
 ---
 

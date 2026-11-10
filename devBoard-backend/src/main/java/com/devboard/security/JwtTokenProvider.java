@@ -37,6 +37,7 @@ public class JwtTokenProvider {
                 .subject(user.getUsername())
                 .claim("userId", user.getId())
                 .claim("email", user.getEmail())
+                .claim("securityVersion", 1)
                 .issuedAt(now)
                 .expiration(expiry)
                 .signWith(key)

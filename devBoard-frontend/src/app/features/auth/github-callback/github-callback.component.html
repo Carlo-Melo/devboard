@@ -9,8 +9,20 @@
     </ng-container>
 
     <ng-template #loading>
-      <h1>Entrando com GitHub...</h1>
-      <p>Aguarde um instante.</p>
+      <ng-container *ngIf="localAccountRequired; else otherState">
+        <h1>Entre na sua conta devBoard</h1>
+        <p>Para conectar esta identidade GitHub, entre primeiro com seu email e senha. Se já usava GitHub, verifique seu email e redefina sua senha se necessário. Depois, conecte o GitHub na página de repositórios.</p>
+        <a routerLink="/login" [queryParams]="{returnUrl: returnUrl}">Entrar na conta local</a>
+        <p><a routerLink="/verify-email" [queryParams]="{returnUrl: returnUrl}">Verificar email</a></p>
+      </ng-container>
+      <ng-template #otherState><ng-container *ngIf="confirmLink; else loginLoading">
+        <h1>Conectar GitHub?</h1>
+        <p>Confirme para vincular a identidade GitHub autorizada à sua conta devBoard.</p>
+        <button type="button" (click)="confirm()">Confirmar conexão</button>
+        <p><a routerLink="/repositories">Cancelar</a></p>
+      </ng-container>
+      </ng-template>
+      <ng-template #loginLoading><h1>Entrando com GitHub...</h1><p>Aguarde um instante.</p></ng-template>
     </ng-template>
   </div>
   <footer class="auth-footer">Organize ideias. Conecte pessoas. Entregue melhor.</footer>

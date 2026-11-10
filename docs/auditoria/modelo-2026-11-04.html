@@ -1,0 +1,116 @@
+<div id="devboard-audit-nov04">
+  <style>
+    #devboard-audit-nov04 {color:var(--foreground);display:grid;gap:calc(var(--font-size-base)*1);min-width:0}
+    #devboard-audit-nov04 .audit-head {display:grid;gap:calc(var(--font-size-base)*.25);padding-right:90px}
+    #devboard-audit-nov04 .audit-panel {display:grid;gap:calc(var(--font-size-base)*1);min-width:0}
+    #devboard-audit-nov04 [hidden] {display:none!important}
+    #devboard-audit-nov04 dl {margin:0;display:grid;gap:calc(var(--font-size-base)*.5)}
+    #devboard-audit-nov04 dt {font-weight:500}
+    #devboard-audit-nov04 dd {margin:0 0 calc(var(--font-size-base)*.5)}
+    #devboard-audit-nov04 ul {margin:0;padding-left:calc(var(--font-size-base)*1.5)}
+    #devboard-audit-nov04 li+li {margin-top:calc(var(--font-size-base)*.5)}
+    #devboard-audit-nov04 code,#devboard-audit-nov04 pre {white-space:pre-wrap;overflow-wrap:anywhere}
+    #devboard-audit-nov04 .finding-label {display:grid;gap:calc(var(--font-size-base)*.25)}
+    #devboard-audit-nov04 .audit-evidence {overflow-wrap:anywhere}
+    #devboard-audit-nov04 .audit-list {display:grid;gap:calc(var(--font-size-base)*.75)}
+    #devboard-audit-nov04 .audit-mark {display:grid;grid-template-columns:auto 1fr;gap:calc(var(--font-size-base)*.5);align-items:start}
+    #devboard-audit-nov04 .audit-count {font-weight:500;font-variant-numeric:tabular-nums}
+    #devboard-audit-nov04 .audit-countline {display:flex;flex-wrap:wrap;gap:calc(var(--font-size-base)*1)}
+    #devboard-audit-nov04 .audit-band {height:calc(var(--font-size-base)*.5);display:flex;gap:2px}
+    #devboard-audit-nov04 .audit-band span {background:var(--viz-series-1)}
+    #devboard-audit-nov04 .audit-band span:nth-child(2) {background:var(--viz-series-2)}
+    #devboard-audit-nov04 .audit-band span:nth-child(3) {background:var(--viz-series-3)}
+    #devboard-audit-nov04 .audit-band span:nth-child(4) {background:var(--viz-series-4)}
+    @media(max-width:420px){#devboard-audit-nov04 .audit-head{padding-right:0}}
+  </style>
+  <header class="audit-head">
+    <h2>devBoard · auditoria de decisões</h2>
+    <div class="text-small">04–05/11/2026 · rodada 1.2.0 · commit 4035bd6</div>
+  </header>
+  <div id="audit-counts" class="audit-countline" aria-label="Achados por severidade"></div>
+  <div id="audit-band" class="audit-band" role="img" aria-label="Distribuição de achados por severidade"></div>
+  <div class="nav nav-pills" role="tablist" aria-label="Relatório de auditoria">
+    <button class="nav-link active" id="audit-tab-plan" type="button" role="tab" aria-controls="audit-panel-plan" aria-selected="true">Decisões</button>
+    <button class="nav-link" id="audit-tab-find" type="button" role="tab" aria-controls="audit-panel-find" aria-selected="false">Achados</button>
+    <button class="nav-link" id="audit-tab-tests" type="button" role="tab" aria-controls="audit-panel-tests" aria-selected="false">Validação</button>
+    <button class="nav-link" id="audit-tab-scope" type="button" role="tab" aria-controls="audit-panel-scope" aria-selected="false">Módulos e evolução</button>
+  </div>
+  <section id="audit-panel-plan" class="audit-panel" role="tabpanel" aria-labelledby="audit-tab-plan">
+    <label class="form-label">Decisão em análise
+      <select id="audit-phase" class="form-select"></select>
+    </label>
+    <div id="audit-decision" aria-live="polite"></div>
+    <div id="audit-plan-items" class="audit-list"></div>
+    <hr>
+    <div class="viz-row"><span id="audit-agenda-count" aria-live="polite"></span><button class="btn" type="button" id="audit-open-agenda">Ver pauta</button></div>
+    <div id="audit-agenda" hidden></div>
+  </section>
+  <section id="audit-panel-find" class="audit-panel" role="tabpanel" aria-labelledby="audit-tab-find" hidden>
+    <label class="form-label">Achado
+      <select id="audit-finding" class="form-select"></select>
+    </label>
+    <div id="audit-finding-content" class="audit-panel" aria-live="polite"></div>
+  </section>
+  <section id="audit-panel-tests" class="audit-panel" role="tabpanel" aria-labelledby="audit-tab-tests" hidden>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Verificação</th><th>Resultado atual</th><th>Limite da evidência</th></tr></thead><tbody>
+      <tr><td>Backend · verify</td><td>177/177 passaram · build passou</td><td>PostgreSQL 16 descartável; clientes GitHub mockados</td></tr>
+      <tr><td>Frontend · Karma</td><td>106/106 passaram</td><td>Console contém NG04002 em teste</td></tr>
+      <tr><td>Frontend · cobertura</td><td>69,17% linhas · 48,43% branches</td><td>Meta de linhas: 70%; funções: 45,59%; statements: 62,21%</td></tr>
+      <tr><td>Backend · cobertura</td><td>Não medida nesta rodada</td><td>Sem configuração JaCoCo no pom</td></tr>
+      <tr><td>Angular · produção</td><td>Build passou · 328,50 kB iniciais</td><td>Bundle contém localhost:8080/api</td></tr>
+    </tbody></table></div>
+    <h3>Reproduções em API e banco isolados</h3>
+    <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Caso</th><th>Esperado</th><th>Obtido</th></tr></thead><tbody id="audit-repros"></tbody></table></div>
+    <details><summary class="cursor-interaction">Método, fontes e limitações</summary><div id="audit-method" class="audit-list"></div></details>
+  </section>
+  <section id="audit-panel-scope" class="audit-panel" role="tabpanel" aria-labelledby="audit-tab-scope" hidden>
+    <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Módulo</th><th>Estado auditado</th><th>Evidência e pendência</th></tr></thead><tbody id="audit-modules"></tbody></table></div>
+    <h3>O que mudou desde setembro</h3>
+    <div id="audit-progress" class="audit-list"></div>
+    <details><summary class="cursor-interaction">Inventário da fotografia</summary><div id="audit-inventory"></div></details>
+  </section>
+  <script type="application/json" id="audit-data">__AUDIT_DATA__</script>
+  <script>
+  (() => {
+    const root=document.getElementById('devboard-audit-nov04');
+    const data=JSON.parse(root.querySelector('#audit-data').textContent);
+    const el=id=>root.querySelector('#'+id);
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const severities=['Crítica','Alta','Média','Baixa'];
+    let state={phase:'Antes de expor',finding:'SEC-01',agenda:[],tab:'plan'};
+    const apply=s=>{const p=s?.privateContent??s;if(!p||typeof p!=='object')return;
+      if(data.plans[p.phase])state.phase=p.phase;
+      if(data.findings.some(f=>f.id===p.finding))state.finding=p.finding;
+      if(Array.isArray(p.agenda))state.agenda=[...new Set(p.agenda.filter(id=>data.findings.some(f=>f.id===id)))];
+      if(['plan','find','tests','scope'].includes(p.tab))state.tab=p.tab;
+    };
+    apply(window.openai?.widgetState);
+    const save=()=>{try{window.openai?.setWidgetState?.({modelContent:{auditVersion:data.metadata.version,decision:state.phase,selectedFinding:state.finding,agenda:state.agenda},privateContent:state})?.catch(()=>{});}catch{}};
+    const counts=severities.map(s=>({s,n:data.findings.filter(f=>f.severity===s).length}));
+    el('audit-counts').innerHTML=counts.map(c=>`<span><span class="audit-count">${c.n}</span> ${esc(c.s)}</span>`).join('');
+    el('audit-band').innerHTML=counts.map(c=>`<span style="flex:${c.n}" data-tooltip="${c.n} · ${esc(c.s)}"></span>`).join('');
+    el('audit-band').setAttribute('aria-label',counts.map(c=>`${c.n} ${c.s}`).join(', '));
+    el('audit-phase').innerHTML=Object.entries(data.plans).map(([key,p])=>`<option value="${esc(key)}">${esc(p.title)}</option>`).join('');
+    el('audit-finding').innerHTML=severities.map(s=>`<optgroup label="${esc(s)}">${data.findings.filter(f=>f.severity===s).map(f=>`<option value="${f.id}">${f.id} · ${esc(f.title)}</option>`).join('')}</optgroup>`).join('');
+    function setTab(id){state.tab=id;root.querySelectorAll('[role="tab"]').forEach(t=>{const active=t.id==='audit-tab-'+id;t.setAttribute('aria-selected',String(active));t.classList.toggle('active',active);});root.querySelectorAll('[role="tabpanel"]').forEach(p=>p.hidden=p.id!=='audit-panel-'+id);}
+    function agenda(){el('audit-agenda-count').textContent=`Pauta escolhida: ${state.agenda.length} de ${data.findings.length} achados`;
+      el('audit-agenda').innerHTML=state.agenda.length?`<ul>${state.agenda.map(id=>{const f=data.findings.find(x=>x.id===id);return `<li>${esc(id+' · '+f.title)}</li>`;}).join('')}</ul>`:'Nenhum achado selecionado para a pauta.';}
+    function plan(){el('audit-phase').value=state.phase;const p=data.plans[state.phase];
+      el('audit-decision').innerHTML=`<dl><div><dt>${esc(p.decision)}</dt><dd>${esc(p.reason)}</dd></div></dl>`;
+      el('audit-plan-items').innerHTML=p.ids.map(id=>{const f=data.findings.find(x=>x.id===id);return `<div class="audit-mark"><label class="form-check"><input class="form-check-input" type="checkbox" data-agenda="${id}" aria-label="Incluir ${id} na pauta" ${state.agenda.includes(id)?'checked':''}><span class="form-check-label sr-only">Incluir na pauta</span></label><div class="finding-label"><div>${esc(f.severity+' · '+f.proof+' · Esforço '+f.effort)}</div><button type="button" class="btn btn-ghost" data-find="${id}">${esc(id+' · '+f.title)}</button></div></div>`;}).join('');agenda();}
+    function finding(){const f=data.findings.find(x=>x.id===state.finding);el('audit-finding').value=f.id;
+      el('audit-finding-content').innerHTML=`<div><h3>${esc(f.id+' · '+f.title)}</h3><span class="text-small">${esc([f.severity,f.kind,f.proof,f.area,'Esforço '+f.effort].join(' · '))}</span></div><dl>${[['Problema',f.problem],['Impacto',f.impact],['Cenário',f.scenario],['Ação recomendada',f.fix],['Critério para fechar',f.accept]].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><details open><summary class="cursor-interaction">Evidências · arquivo e linha</summary><ul class="audit-evidence">${f.evidence.map(e=>`<li><code>${esc(e.path+':'+e.line)}</code><div>${esc(e.reason)}</div><pre><code>${esc(e.excerpt)}</code></pre></li>`).join('')}</ul></details><label class="form-check"><input class="form-check-input" type="checkbox" data-agenda="${f.id}" ${state.agenda.includes(f.id)?'checked':''}><span class="form-check-label">Incluir ${esc(f.id)} na pauta de decisão</span></label>`;
+    }
+    el('audit-modules').innerHTML=data.modules.map(m=>`<tr><td>${esc(m[0])}</td><td>${esc(m[1])}</td><td>${esc(m[2])}<div class="text-small"><code>docs/${esc(m[3])}</code></div></td></tr>`).join('');
+    el('audit-progress').innerHTML=data.progress.map(p=>`<dl><div><dt>${esc(p[0]+' · '+p[1])}</dt><dd>${esc(p[2])}</dd></div></dl>`).join('');
+    el('audit-repros').innerHTML=data.reproductions.results.map(r=>`<tr><td>${esc(r.case)}</td><td>${esc(r.expected)}</td><td>${esc(r.actual)}</td></tr>`).join('');
+    el('audit-method').innerHTML=`<dl><div><dt>Escopo</dt><dd>${esc(data.metadata.scope)}</dd></div><div><dt>Primeira execução</dt><dd>${esc(data.validation.initialAttempt)}</dd></div><div><dt>Console de teste</dt><dd>${esc(data.validation.console)}</dd></div><div><dt>Esforço relativo</dt><dd>P: mudança localizada; M: vários componentes/contratos; G: módulo transversal. Estimativa qualitativa, sem compromisso de prazo.</dd></div></dl><ul>${data.metadata.limits.map(l=>`<li>${esc(l)}</li>`).join('')}</ul><div>Referências primárias: <a href="https://docs.spring.io/spring-framework/reference/data-access/transaction/declarative/rolling-back.html" target="_blank" rel="noopener noreferrer">Spring · rollback</a> · <a href="https://angular.dev/tools/cli/environments" target="_blank" rel="noopener noreferrer">Angular · ambientes</a> · <a href="https://www.rfc-editor.org/rfc/rfc9700.html#section-4.7" target="_blank" rel="noopener noreferrer">OAuth · CSRF</a></div>`;
+    el('audit-inventory').innerHTML=`<dl>${Object.entries(data.inventory).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+    root.addEventListener('click',event=>{const tab=event.target.closest('[role="tab"]');if(tab){setTab(tab.id.replace('audit-tab-',''));save();}const btn=event.target.closest('[data-find]');if(btn){state.finding=btn.dataset.find;finding();setTab('find');save();}});
+    root.addEventListener('change',event=>{const t=event.target;if(t.id==='audit-phase'){state.phase=t.value;plan();save();}else if(t.id==='audit-finding'){state.finding=t.value;finding();save();}else if(t.dataset.agenda){state.agenda=t.checked?[...new Set([...state.agenda,t.dataset.agenda])]:state.agenda.filter(id=>id!==t.dataset.agenda);plan();finding();save();}});
+    el('audit-open-agenda').addEventListener('click',()=>{el('audit-agenda').hidden=!el('audit-agenda').hidden;el('audit-open-agenda').setAttribute('aria-expanded',String(!el('audit-agenda').hidden));});
+    window.addEventListener('openai:set_globals',event=>{if(event.detail?.globals?.widgetState){apply(event.detail.globals.widgetState);plan();finding();setTab(state.tab);}});
+    plan();finding();setTab(state.tab);
+  })();
+  </script>
+</div>

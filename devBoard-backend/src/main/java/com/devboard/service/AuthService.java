@@ -6,9 +6,9 @@ import com.devboard.dto.auth.LoginRequest;
 import com.devboard.dto.auth.RegisterRequest;
 import com.devboard.dto.auth.UpdateProfileRequest;
 import com.devboard.dto.common.UserResponse;
+import com.devboard.dto.common.MessageResponse;
 import com.devboard.entity.User;
 import com.devboard.entity.enums.AuthProvider;
-import com.devboard.exception.ConflictException;
 import com.devboard.exception.InvalidRequestException;
 import com.devboard.exception.ResourceNotFoundException;
 import com.devboard.exception.UnauthorizedException;
@@ -33,43 +33,46 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final UserMapper userMapper;
+    private final EmailVerificationService emailVerificationService;
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByUsername(request.getUsername())) {
-            throw new ConflictException("Username já está em uso");
+    public MessageResponse register(RegisterRequest request) {
+        if (userRepository.existsByEmailIgnoreCase(request.getEmail())) {
+            return registrationResponse();
         }
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new ConflictException("Email já está em uso");
+        if (userRepository.existsByUsername(request.getUsername())) {
+            return registrationResponse();
         }
 
         User user = new User();
         user.setUsername(request.getUsername());
-        user.setEmail(request.getEmail());
+        user.setEmail(request.getEmail().trim());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setFullName(request.getFullName());
         user.setAuthProvider(AuthProvider.TRADITIONAL);
 
         User saved = userRepository.save(user);
+        emailVerificationService.issue(saved);
         log.info("Usuário registrado: id={}", saved.getId());
 
-        return buildAuthResponse(saved);
+        return registrationResponse();
+    }
+
+    private MessageResponse registrationResponse() {
+        return new MessageResponse(true, "Se for possível concluir o cadastro, enviaremos um código ao email informado.");
     }
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
         String identifier = request.getEmailOrUsername();
         Optional<User> userOpt = identifier.contains("@")
-                ? userRepository.findByEmail(identifier)
+                ? userRepository.findByNormalizedEmail(identifier)
                 : userRepository.findByUsername(identifier);
 
         User user = userOpt.orElseThrow(this::invalidCredentials);
 
-        if (user.getPassword() == null) {
-            throw new UnauthorizedException("Esta conta usa login via GitHub. Entre pelo GitHub.");
-        }
-
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        if (user.getPassword() == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())
+                || !user.isEmailVerified()) {
             throw invalidCredentials();
         }
 
@@ -117,6 +120,9 @@ public class AuthService {
 
     /** Também usado por {@link com.devboard.service.github.GithubOAuthService} ao concluir o login via GitHub. */
     public AuthResponse buildAuthResponse(User user) {
+        if (!user.isEmailVerified()) {
+            throw invalidCredentials();
+        }
         String token = jwtTokenProvider.generateToken(user);
 
         return AuthResponse.builder()

@@ -24,9 +24,16 @@ export class AuthService {
 
   constructor(private http: HttpClient) {}
 
-  register(request: RegisterRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${this.apiUrl}/register`, request)
-      .pipe(tap(response => this.setToken(response.token)));
+  register(request: RegisterRequest): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.apiUrl}/register`, request);
+  }
+
+  resendVerification(email: string): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.apiUrl}/verification/resend`, { email });
+  }
+
+  verifyEmail(email: string, code: string, password: string): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.apiUrl}/verification/confirm`, { email, code, password });
   }
 
   login(request: LoginRequest): Observable<AuthResponse> {
@@ -37,6 +44,18 @@ export class AuthService {
   loginWithGithub(redirectUri?: string): void {
     const params = redirectUri ? `?redirectUri=${encodeURIComponent(redirectUri)}` : '';
     window.location.href = `${this.apiUrl}/github/login${params}`;
+  }
+
+  startGithubLink(): Observable<{ authorizationUrl: string }> {
+    return this.http.post<{ authorizationUrl: string }>(`${this.apiUrl}/github/link/start`, {}, { withCredentials: true });
+  }
+
+  confirmGithubLink(): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.apiUrl}/github/link/confirm`, {}, { withCredentials: true });
+  }
+
+  disconnectGithub(): Observable<MessageResponse> {
+    return this.http.delete<MessageResponse>(`${this.apiUrl}/github/link`, { withCredentials: true });
   }
 
   logout(): Observable<MessageResponse> {

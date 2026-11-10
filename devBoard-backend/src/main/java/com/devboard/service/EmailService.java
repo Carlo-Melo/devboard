@@ -24,8 +24,27 @@ public class EmailService {
     private String from;
 
     @Async("emailExecutor")
-    public void sendPasswordResetEmail(User user, String rawToken) {
+    public void sendVerificationEmail(String email, String code) {
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(from);
+            message.setTo(email);
+            message.setSubject("Verifique seu email no devBoard");
+            message.setText("Seu código de verificação é: " + code + "\nEle expira em 10 minutos.");
+            mailSender.send(message);
+        } catch (Exception ex) {
+            // Não registrar a exceção: provedores de email podem incluir o conteúdo da mensagem.
+            log.warn("Não foi possível enviar email de verificação");
+        }
+    }
+
+    @Async("emailExecutor")
+    public void sendPasswordResetEmail(User user, String rawToken, String returnUrl) {
         String link = baseUrl + "/reset-password?token=" + rawToken;
+        if (returnUrl != null && returnUrl.startsWith("/") && !returnUrl.startsWith("//") && !returnUrl.contains("\\")
+                && returnUrl.chars().noneMatch(Character::isISOControl)) {
+            link += "&returnUrl=" + java.net.URLEncoder.encode(returnUrl, java.nio.charset.StandardCharsets.UTF_8);
+        }
 
         try {
             SimpleMailMessage message = new SimpleMailMessage();
@@ -35,13 +54,14 @@ public class EmailService {
             message.setText("""
                     Olá, %s!
 
-                    Recebemos uma solicitação para redefinir sua senha no devBoard.
+                    Recebemos uma solicitação para redefinir a senha da sua conta %s no devBoard.
                     Clique no link abaixo para escolher uma nova senha. Este link expira em 24 horas.
 
                     %s
 
                     Se você não solicitou isso, apenas ignore este email.
-                    """.formatted(user.getFullName() != null ? user.getFullName() : user.getUsername(), link));
+                    """.formatted(user.getFullName() != null ? user.getFullName() : user.getUsername(),
+                    user.getAuthProvider() == com.devboard.entity.enums.AuthProvider.GITHUB ? "criada com GitHub" : "criada com email e senha", link));
 
             mailSender.send(message);
             log.info("Email de recuperação de senha enviado: userId={}", user.getId());

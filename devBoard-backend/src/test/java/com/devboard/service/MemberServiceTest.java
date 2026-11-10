@@ -76,13 +76,15 @@ class MemberServiceTest {
         project.setOwner(owner);
         lenient().when(projectRepository.findById(10L)).thenReturn(Optional.of(project));
         lenient().when(userRepository.findById(2L)).thenReturn(Optional.of(actor));
+        lenient().when(userRepository.sameEmail(any(), any())).thenAnswer(call ->
+                ((String) call.getArgument(0)).trim().equalsIgnoreCase(((String) call.getArgument(1)).trim()));
         lenient().when(projectMemberRepository.findWithUsersByProjectIdOrderByJoinedAtAsc(10L)).thenReturn(List.of());
     }
 
     @Test
     void inviteByEmail_deveCriarConviteEPedirEnvioDeEmail_quandoAdminEEmailDisponivel() {
         when(projectInviteRepository.findFirstByProjectIdAndTypeAndEmailIgnoreCaseAndStatusOrderByCreatedAtDesc(
-                10L, InviteType.EMAIL, "novo@example.com", InviteStatus.PENDING)).thenReturn(Optional.empty());
+                10L, InviteType.EMAIL, "Novo@Example.com", InviteStatus.PENDING)).thenReturn(Optional.empty());
         when(projectInviteRepository.save(any(ProjectInvite.class))).thenAnswer(invocation -> {
             ProjectInvite invite = invocation.getArgument(0);
             invite.setId(44L);
@@ -95,7 +97,7 @@ class MemberServiceTest {
 
         ArgumentCaptor<ProjectInvite> captor = ArgumentCaptor.forClass(ProjectInvite.class);
         verify(projectInviteRepository).save(captor.capture());
-        assertThat(captor.getValue().getEmail()).isEqualTo("novo@example.com");
+        assertThat(captor.getValue().getEmail()).isEqualTo("Novo@Example.com");
         assertThat(captor.getValue().getType()).isEqualTo(InviteType.EMAIL);
         assertThat(captor.getValue().getRole()).isEqualTo(ProjectRole.DEVELOPER);
         assertThat(captor.getValue().getMaxUses()).isEqualTo(1);
@@ -125,6 +127,16 @@ class MemberServiceTest {
     }
 
     @Test
+    void inviteByEmail_permiteOutraContaComMesmoEmailAindaNaoMembro() {
+        User otherAccount = user(7L, "owner@example.com");
+        when(userRepository.findAccountsByNormalizedEmail("owner@example.com")).thenReturn(List.of(owner, otherAccount));
+        when(projectInviteRepository.save(any(ProjectInvite.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        memberService.inviteByEmail(10L, "owner@example.com", ProjectRole.VIEWER, 2L);
+        verify(projectInviteRepository).save(any(ProjectInvite.class));
+        verify(emailService).sendProjectInviteEmail(any(ProjectInvite.class));
+    }
+
+    @Test
     void acceptInvite_deveAdicionarMembroEConsumirConviteDeUsoUnico() {
         User invitedUser = user(3L, "invited@example.com");
         ProjectInvite invite = invite(InviteType.EMAIL, ProjectRole.DEVELOPER);
@@ -144,6 +156,18 @@ class MemberServiceTest {
         assertThat(member.getValue().getRole()).isEqualTo(ProjectRole.DEVELOPER);
         assertThat(invite.getUses()).isEqualTo(1);
         assertThat(invite.getStatus()).isEqualTo(InviteStatus.ACCEPTED);
+    }
+
+    @Test
+    void acceptInvite_rejeitaEmailNaoVerificadoMesmoQuandoCoincide() {
+        User invitedUser = user(3L, "invited@example.com");
+        invitedUser.setEmailVerified(false);
+        ProjectInvite invite = invite(InviteType.EMAIL, ProjectRole.DEVELOPER);
+        invite.setEmail("invited@example.com");
+        when(projectInviteRepository.findByToken("token")).thenReturn(Optional.of(invite));
+        when(userRepository.findById(3L)).thenReturn(Optional.of(invitedUser));
+        assertThatThrownBy(() -> memberService.acceptInvite("token", 3L)).isInstanceOf(AccessDeniedException.class);
+        verify(projectMemberRepository, never()).save(any());
     }
 
     @Test
@@ -208,34 +232,36 @@ class MemberServiceTest {
     }
 
     @Test
-    void importGithubCollaborators_deveAdicionarUsuarioEncontradoPorEmail() {
+    void importGithubCollaborators_deveConvidarSemAdicionarPorEmail() {
         com.devboard.entity.Board board = new com.devboard.entity.Board();
         board.setId(30L); board.setProject(project); board.setGithubRepoId(22L);
         board.setGithubRepoOwner("devboard"); board.setGithubRepoName("api");
         when(boardRepository.findById(30L)).thenReturn(Optional.of(board));
         actor.setGithubToken("token-github");
-        User existingUser = user(7L, "colaborador@example.com");
 
         when(githubClient.fetchCollaborators("token-github", "devboard", "api"))
                 .thenReturn(List.of(new GithubClient.GithubCollaborator(99L, "colaborador", "colaborador@example.com")));
         when(userRepository.findByGithubId(99L)).thenReturn(Optional.empty());
-        when(userRepository.findByEmail("colaborador@example.com")).thenReturn(Optional.of(existingUser));
-        when(projectMemberRepository.existsByProjectIdAndUserId(10L, 7L)).thenReturn(false);
+        when(projectInviteRepository.save(any(ProjectInvite.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
         GithubImportResponse result = memberService.importGithubCollaborators(
                 30L, ProjectRole.DEVELOPER, null, 2L);
 
-        ArgumentCaptor<ProjectMember> captor = ArgumentCaptor.forClass(ProjectMember.class);
-        verify(projectMemberRepository).save(captor.capture());
-        assertThat(captor.getValue().getUser()).isSameAs(existingUser);
-        assertThat(captor.getValue().getProject()).isSameAs(project);
-        assertThat(result.getAdded()).isEqualTo(1);
-        assertThat(result.getInvited()).isZero();
+        ArgumentCaptor<ProjectInvite> captor = ArgumentCaptor.forClass(ProjectInvite.class);
+        verify(projectInviteRepository).save(captor.capture());
+        assertThat(captor.getValue().getEmail()).isEqualTo("colaborador@example.com");
+        verify(projectMemberRepository, never()).save(any());
+        verify(userRepository, never()).findByEmail(any());
+        assertThat(result.getAdded()).isZero();
+        assertThat(result.getInvited()).isEqualTo(1);
         assertThat(result.getIgnored()).isZero();
     }
 
     private User user(Long id, String email) {
         User user = new User();
+        user.setEmailVerified(true);
+        user.setGithubLinkVerified(true);
         user.setId(id);
         user.setEmail(email);
         user.setUsername(email.substring(0, email.indexOf('@')));

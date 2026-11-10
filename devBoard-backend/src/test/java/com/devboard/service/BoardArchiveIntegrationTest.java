@@ -58,7 +58,7 @@ class BoardArchiveIntegrationTest {
     Long projectId, mainId, boardId, taskId, repoId;
 
     @BeforeEach void setup() {
-        owner = user(); owner.setGithubToken("fake-test-token"); users.saveAndFlush(owner);
+        owner = user(); owner.setGithubLinkVerified(true); owner.setGithubToken("fake-test-token"); users.saveAndFlush(owner);
         CreateProjectRequest request = new CreateProjectRequest(); request.setName("TCC test " + UUID.randomUUID());
         var project = projects.create(request, owner.getId()); projectId = project.getId(); mainId = project.getBoards().get(0).getId();
         CreateBoardRequest board = new CreateBoardRequest(); board.setName("Backend"); boardId = service.createBoard(projectId, board, owner.getId()).getId();
@@ -75,7 +75,7 @@ class BoardArchiveIntegrationTest {
     }
 
     User user() {
-        String suffix = UUID.randomUUID().toString(); User user = new User(); user.setUsername("archive-" + suffix); user.setEmail(suffix + "@example.com"); return users.saveAndFlush(user);
+        String suffix = UUID.randomUUID().toString(); User user = new User(); user.setUsername("archive-" + suffix); user.setEmail(suffix + "@example.com"); user.setEmailVerified(true); return users.saveAndFlush(user);
     }
     User member(ProjectRole role) {
         User user = user(); ProjectMember member = new ProjectMember(); member.setProject(boards.findById(boardId).orElseThrow().getProject()); member.setUser(user); member.setRole(role); members.saveAndFlush(member); return user;

@@ -57,6 +57,24 @@ describe('BoardViewComponent', () => {
     expect(fixture.componentInstance.isLoading).toBeFalse();
   });
 
+  it('keeps five typical tasks visible in a column without internal scrolling', () => {
+    const tasks = Array.from({ length: 5 }, (_, index) => ({
+      id: index + 1, title: `Tarefa de desenvolvimento ${index + 1}`, type: 'DEV', priority: 'MEDIUM',
+      position: index, commentCount: 2, dueDate: '2026-12-01', assignee: { id: 1, username: 'dev' }, labels: []
+    })) as any;
+    boardServiceSpy.getById.and.returnValue(of(boardResponse({ columns: [
+      { id: 1, name: 'Backlog', position: 0, role: 'BACKLOG', taskCount: 5, tasks }
+    ] })));
+    const fixture = createComponent();
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    const body: HTMLElement = fixture.nativeElement.querySelector('.board-column-body');
+    const cards = body.querySelectorAll('.task-card');
+    expect(cards.length).toBe(5);
+    expect(cards[4].getBoundingClientRect().bottom).withContext(`card=${cards[0].getBoundingClientRect().height}, body=${body.clientHeight}, column=${body.parentElement?.clientHeight}`).toBeLessThanOrEqual(body.getBoundingClientRect().bottom);
+    fixture.nativeElement.remove();
+  });
+
   it('shows archived metadata and a project link without a Kanban or task controls', () => {
     boardServiceSpy.getById.and.returnValue(of(boardResponse({ name: 'Backend', defaultBoard: false, archived: true, columns: [] })));
     const fixture = createComponent();

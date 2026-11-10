@@ -65,40 +65,40 @@ class PasswordResetServiceTest {
     @Test
     void forgotPassword_deveCriarTokenEEnviarEmail_quandoEmailExisteComSenha() {
         User user = traditionalUser();
-        when(userRepository.findByEmail("joao@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByNormalizedEmail("joao@example.com")).thenReturn(Optional.of(user));
         when(tokenRepository.findByUserAndStatus(user, PasswordResetTokenStatus.PENDING)).thenReturn(List.of());
 
-        passwordResetService.forgotPassword("joao@example.com");
+        passwordResetService.forgotPassword("joao@example.com", null);
 
         ArgumentCaptor<PasswordResetToken> captor = ArgumentCaptor.forClass(PasswordResetToken.class);
         verify(tokenRepository).save(captor.capture());
         assertThat(captor.getValue().getStatus()).isEqualTo(PasswordResetTokenStatus.PENDING);
-        verify(emailService).sendPasswordResetEmail(org.mockito.ArgumentMatchers.eq(user), anyString());
+        verify(emailService).sendPasswordResetEmail(org.mockito.ArgumentMatchers.eq(user), anyString(), org.mockito.ArgumentMatchers.isNull());
     }
 
     @Test
     void forgotPassword_naoDeveCriarToken_quandoEmailNaoExiste() {
-        when(userRepository.findByEmail("ninguem@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByNormalizedEmail("ninguem@example.com")).thenReturn(Optional.empty());
 
-        passwordResetService.forgotPassword("ninguem@example.com");
+        passwordResetService.forgotPassword("ninguem@example.com", null);
 
         verify(tokenRepository, never()).save(any());
-        verify(emailService, never()).sendPasswordResetEmail(any(), anyString());
+        verify(emailService, never()).sendPasswordResetEmail(any(), anyString(), any());
     }
 
     @Test
-    void forgotPassword_naoDeveCriarToken_quandoContaGithubSemSenha() {
+    void forgotPassword_deveCriarToken_quandoContaGithubSemSenha() {
         User user = new User();
         user.setId(2L);
         user.setEmail("gh@example.com");
         user.setAuthProvider(AuthProvider.GITHUB);
         user.setPassword(null);
-        when(userRepository.findByEmail("gh@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.findByNormalizedEmailAndProvider("gh@example.com", AuthProvider.GITHUB)).thenReturn(Optional.of(user));
 
-        passwordResetService.forgotPassword("gh@example.com");
+        passwordResetService.forgotPassword("gh@example.com", null, AuthProvider.GITHUB);
 
-        verify(tokenRepository, never()).save(any());
-        verify(emailService, never()).sendPasswordResetEmail(any(), anyString());
+        verify(tokenRepository).save(any());
+        verify(emailService).sendPasswordResetEmail(any(), anyString(), org.mockito.ArgumentMatchers.isNull());
     }
 
     @Test

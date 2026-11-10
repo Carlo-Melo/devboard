@@ -13,6 +13,8 @@ import { HomeComponent } from './features/home/home.component';
 import { ProjectListComponent } from './features/projects/project-list/project-list.component';
 import { ProjectDetailComponent } from './features/projects/project-detail/project-detail.component';
 import { LoginComponent } from './features/auth/login/login.component';
+import { ForgotPasswordComponent } from './features/auth/forgot-password/forgot-password.component';
+import { RepositoriesPageComponent } from './features/repositories/repositories-page/repositories-page.component';
 
 describe('Workspace routes', () => {
   let authenticated: boolean;
@@ -52,6 +54,25 @@ describe('Workspace routes', () => {
     await harness.navigateByUrl('/projects/list', ProjectListComponent); await harness.navigateByUrl('/projects/7', ProjectDetailComponent);
     expect(harness.routeNativeElement?.querySelector('.back-link')?.getAttribute('href')).toBe('/projects/list');
     await harness.navigateByUrl('/projects/list', ProjectListComponent); expect(TestBed.inject(Router).url).toBe('/projects/list');
+  });
+  it('abre a recuperação de senha pelo link dos repositórios preservando a conta e o retorno', async () => {
+    spyOn(TestBed.inject(AuthService), 'getMe').and.returnValue(of({ ...user, authProvider: 'GITHUB', githubConnected: true }));
+    github.availableRepositories.and.returnValue(of(page));
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/repositories', RepositoriesPageComponent);
+
+    const link = harness.routeNativeElement?.querySelector<HTMLAnchorElement>('.password-link');
+    expect(link).toBeTruthy();
+    TestBed.inject(NgZone).run(() => link!.click());
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const router = TestBed.inject(Router);
+    expect(router.url).toBe('/forgot-password?returnUrl=%2Frepositories&accountType=GITHUB');
+    const recovery = harness.routeDebugElement?.componentInstance as ForgotPasswordComponent;
+    expect(recovery instanceof ForgotPasswordComponent).toBeTrue();
+    expect(recovery.form.controls['accountType'].value).toBe('GITHUB');
+    expect(recovery.returnUrl).toBe('/repositories');
   });
   for (const destination of ['/projects', '/projects/list']) {
     it(`protects ${destination} and preserves returnUrl through login`, async () => {

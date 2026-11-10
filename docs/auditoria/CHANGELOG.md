@@ -1,5 +1,17 @@
 # Histórico da auditoria devBoard
 
+## 1.2.0 — 2026-11-05 (iniciada em 04/11)
+
+- revalida a baseline `4035bd6`, preservando o relatório histórico de setembro;
+- registra 24 achados com severidade, tipo de evidência, impacto, ação e critério de fechamento;
+- executa os 177 testes backend em PostgreSQL 16 descartável e os 106 testes Angular;
+- confirma ambos os builds e mede a cobertura Angular atual, sem reaproveitar o percentual backend antigo;
+- reproduz mutações de tarefas arquivadas, dono omitido, rollback de invalidação/expiração e conclusão ausente ao excluir coluna;
+- distingue os conflitos 409 atuais dos erros 500 relatados na rodada anterior;
+- entrega relatório interativo autocontido, pauta selecionável, relatório técnico e snapshot JSON;
+- verifica interações, persistência da pauta, temas e ausência de overflow em 320, 736 e 1024 px;
+- não altera implementação funcional, migrations ou testes do produto.
+
 ## 1.1.1 — 2026-09-21
 
 - torna o tema claro de alto contraste o padrão do HTML e do PDF;

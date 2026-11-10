@@ -82,6 +82,7 @@ Crie o banco local, por exemplo `devboard`, e disponibilize as variáveis abaixo
 | `GITHUB_OAUTH_CALLBACK_URL` | Callback OAuth; padrão local `http://localhost:8080/api/auth/github/callback` |
 | `GITHUB_WEBHOOK_SECRET` | Segredo para validar a assinatura dos webhooks |
 | `GITHUB_WEBHOOK_URL` | URL pública de recebimento dos webhooks |
+| `GITHUB_WEBHOOK_AUTO_REGISTER` | `true` por padrão; use `false` para deixar o GitHub CLI encaminhar webhooks locais |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD` | Configuração do servidor de email |
 | `MAIL_FROM` | Endereço remetente; usa `MAIL_USER` por padrão |
 | `APP_BASE_URL` | URL do frontend usada em links enviados por email |
@@ -107,6 +108,8 @@ npm start
 ```
 
 A aplicação Angular fica em `http://localhost:4200` e a API Spring Boot em `http://localhost:8080`. O frontend local aponta para `http://localhost:8080/api`.
+
+Para testar commits, PRs e movimentação do Kanban sem publicar o backend, siga o [guia de teste local com GitHub CLI](docs/teste-github-local.md). O script `scripts/github-local.ps1` prepara o segredo, carrega o `.env` e inicia o backend com o registro automático de webhooks desligado.
 
 ## Build e testes
 

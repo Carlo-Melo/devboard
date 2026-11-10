@@ -2,6 +2,9 @@ package com.devboard.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
+import com.devboard.service.EmailService;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -30,6 +33,9 @@ class JwtAuthenticationIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired private JdbcTemplate jdbc;
+    @MockBean private EmailService emailService;
+
     @Test
     void me_deveRetornar401_quandoSemToken() throws Exception {
         mockMvc.perform(get("/api/auth/me"))
@@ -52,11 +58,17 @@ class JwtAuthenticationIntegrationTest {
                 "confirmPassword", "SecurePass123"
         );
 
-        String registerResponseJson = mockMvc.perform(post("/api/auth/register")
+        mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(registerRequest)))
                 .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn();
+
+        jdbc.update("UPDATE users SET email_verified = true WHERE email = ?", registerRequest.get("email"));
+        String registerResponseJson = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("emailOrUsername", registerRequest.get("email"), "password", "SecurePass123"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         String token = JsonPath.read(registerResponseJson, "$.token");
 

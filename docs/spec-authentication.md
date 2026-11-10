@@ -20,6 +20,8 @@ O GitHub OAuth é estratégico: o token obtido é reutilizado pelos módulos de 
 
 ### Dentro do escopo
 - Registro com email/senha
+- Confirmação de email por código e reenvio
+- Conexão e desconexão opcionais de identidade GitHub
 - Login com email **ou** username + senha
 - Login via GitHub OAuth (cria usuário automaticamente)
 - Emissão e validação de JWT
@@ -29,7 +31,6 @@ O GitHub OAuth é estratégico: o token obtido é reutilizado pelos módulos de 
 
 ### Fora do escopo da versão 1.0.0
 - Refresh token
-- Confirmação de email no registro
 - Autenticação de dois fatores
 - Blacklist de tokens no logout
 - Login social além do GitHub
@@ -44,8 +45,8 @@ O GitHub OAuth é estratégico: o token obtido é reutilizado pelos módulos de 
 |---|---|---|
 | id | identificador | gerado pelo sistema |
 | username | texto | único, 1–39 caracteres, letras, números e hífen; sem hífen no início, fim ou duplicado |
-| email | texto | único, formato de email válido |
-| senha | texto | hash BCrypt; nulo quando origem = GITHUB |
+| email | texto | formato válido; único por origem de conta, ignorando caixa e espaços nas pontas |
+| senha | texto | hash BCrypt; inicialmente nula em conta criada com GitHub |
 | nome completo | texto | opcional |
 | avatar | URL | opcional |
 | origem da conta | enum | `TRADITIONAL` \| `GITHUB` |
@@ -55,9 +56,12 @@ O GitHub OAuth é estratégico: o token obtido é reutilizado pelos módulos de 
 | criado em / atualizado em | timestamp | automático |
 
 **Regras**
-- Um mesmo email não pode existir duas vezes, independentemente da origem.
-- Se um usuário `TRADITIONAL` fizer login via GitHub com o mesmo email, as contas são vinculadas (origem permanece `TRADITIONAL`, dados GitHub são preenchidos).
-- Usuário com origem `GITHUB` e sem senha definida não pode usar login tradicional nem recuperação de senha — deve ser orientado a entrar pelo GitHub.
+- Um mesmo email pode identificar uma conta `TRADITIONAL` e uma conta `GITHUB` independentes. Cada uma tem seu próprio id, projetos, membros e permissões; não há vínculo nem compartilhamento automático de dados pelo endereço.
+- O login com email e senha identifica a conta `TRADITIONAL`. Uma conta `GITHUB` que tenha definido senha pode usá-la com seu **username** para preservar o acesso após desconectar o GitHub.
+- Coincidência de email nunca vincula contas automaticamente. Se a pessoa escolher conectar o GitHub a uma conta local, a conexão exige conta autenticada, OAuth iniciado no mesmo navegador e confirmação explícita na mesma sessão; não transfere um GitHub já vinculado a outra conta nem une contas.
+- Uma conta sem senha pode definir uma pela recuperação de senha enviada ao email, selecionando a origem da conta. A recuperação padrão é para a conta de email e senha.
+- Projetos, quadros e tarefas funcionam sem conectar GitHub. Repositórios, branches, webhooks e sincronização dependem da integração.
+- As migrations SEC-01 preservam dados e colocam vínculos GitHub históricos em quarentena. Ao autenticar o mesmo ID GitHub de uma conta cuja origem é `GITHUB`, a conta original é restaurada e seu email primário verificado atualizado. Identidades históricas de contas `TRADITIONAL` não são restauradas automaticamente. JWTs anteriores à mudança são recusados.
 
 ### 3.2 Token de Recuperação de Senha
 
@@ -88,18 +92,21 @@ Todos sob `/api/auth`. Nenhum exige autenticação, exceto onde indicado.
 
 **Validações**
 - username: obrigatório, 1–39 caracteres, único, com letras, números e hífen; sem hífen no início, fim ou duplicado
-- email: obrigatório, formato válido, único
+- email: obrigatório, formato válido, único entre contas `TRADITIONAL`
 - senha: obrigatória, mínimo 8 caracteres, ao menos uma maiúscula, uma minúscula e um número
 - confirmação deve ser idêntica à senha
 
-**Saída (201)**: token JWT, dados públicos do usuário, momento de expiração do token
+**Saída (201)**: `{ "success": true, "message": "..." }`, sem JWT. Conta pendente não acessa endpoints protegidos.
 
 **Erros**
 | Situação | Status |
 |---|---|
 | Campo inválido ou senhas divergentes | 400 |
-| Username já existe | 409 |
-| Email já existe | 409 |
+| Username ou email já existe | 201 com mensagem genérica |
+
+### Verificação de email
+
+`POST /verification/resend` recebe `{email}` e responde 200 com mensagem genérica; intervalo mínimo de um minuto por conta e limite de 10 por hora por IP. `POST /verification/confirm` recebe `{email, code, password}`. A senha impede ativar uma conta pré-cadastrada por terceiro com uma senha desconhecida; quem não a conhece deve redefini-la primeiro. O código tem 8 dígitos aleatórios, hash BCrypt, validade de 10 minutos, uso único e até cinco tentativas; um reenvio substitui o anterior. Código incorreto, expirado ou esgotado retorna 400 genérico. O envio ocorre após commit em executor de email; falha de envio não ativa a conta e deve ser tratada solicitando outro código. A verificação não emite JWT: entre com email e senha depois.
 
 ---
 
@@ -108,8 +115,8 @@ Todos sob `/api/auth`. Nenhum exige autenticação, exceto onde indicado.
 **Entrada**: email ou username, senha
 
 **Comportamento**
-- O campo aceita indistintamente email ou username; o sistema decide pela presença de `@`.
-- Contas de origem `GITHUB` sem senha definida retornam mensagem orientando login via GitHub.
+- O campo aceita email da conta `TRADITIONAL` ou username de uma conta com senha; o sistema decide pela presença de `@`.
+- Contas sem senha ou com email pendente recebem a mesma mensagem genérica de credenciais inválidas.
 
 **Saída (200)**: token JWT, dados públicos do usuário, expiração
 
@@ -138,12 +145,26 @@ Todos sob `/api/auth`. Nenhum exige autenticação, exceto onde indicado.
 **Comportamento**
 1. Troca o code por um access token junto ao GitHub.
 2. Busca perfil e email primário verificado do usuário.
-3. Localiza usuário por github id; se não encontrar, localiza por email.
-4. Se encontrou: atualiza dados GitHub e o token armazenado.
-5. Se não encontrou: cria usuário novo com origem `GITHUB`, gerando username a partir do login do GitHub (com sufixo numérico em caso de colisão).
+3. Localiza usuário por github id verificado; recupera por ID histórico somente contas originalmente criadas com GitHub.
+4. Email coincidente com conta local não vincula nem impede o login.
+5. Se não encontrou a identidade GitHub, cria usuário novo com origem `GITHUB`, mesmo com email igual ao de conta local, gerando username a partir do login do GitHub (com sufixo numérico em caso de colisão).
 6. Emite JWT próprio do devBoard.
 
 **Saída (200)**: token JWT, dados públicos do usuário, expiração
+
+Para conectar, `POST /github/link/start` exige JWT e retorna `{authorizationUrl}`; o navegador autoriza no GitHub e recebe a página de confirmação. `POST /github/link/confirm` exige o mesmo JWT e cookie do navegador iniciador; só então associa a identidade, sem substituir outra identidade vinculada. O state e a operação pendente expiram em dez minutos e são de uso único. `DELETE /github/link` desconecta sem excluir dados locais; exige senha definida para não deixar a conta sem método de entrada.
+
+O state e as confirmações pendentes ficam em memória, por instância: reiniciar o servidor interrompe a operação e exige iniciá-la novamente. O cookie OAuth usa `HttpOnly` e `SameSite=Lax`; frontend e API precisam ser same-site para o fluxo autenticado com cookies, e a implantação HTTPS deve encaminhar corretamente a informação de conexão segura ao backend. O email usa as variáveis `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD` e `MAIL_FROM` já existentes; não há novo segredo para verificação.
+
+O teste `EmailVerificationPostgresIntegrationTest` é habilitado apenas com `SEC01_TEST_DB_URL` e `SEC01_TEST_DB_USER` apontando para um PostgreSQL isolado e descartável; o envio de email e o cliente GitHub são simulados.
+
+A V17 recoloca em quarentena associações não verificadas gravadas por versões antigas depois da V12, suspende as integrações afetadas e impede novas associações ativas sem verificação. Preserva as contas e seus dados; contas locais não são promovidas nem unidas à conta GitHub. `GithubLinkRepairPostgresTest` valida a correção em um schema temporário PostgreSQL, com `SEC01_TEST_DB_PASSWORD` opcional.
+
+### Comparação e colisões históricas de email
+
+O banco compara emails por `lower(btrim(email))`, com unicidade por origem da conta. A apresentação conserva a grafia informada. A migration V13 anterior pode bloquear instalações antigas que já tenham colisões normalizadas antes de V16 ser aplicada; nesse caso, uma pessoa autorizada deve identificar e resolver as colisões sem unir ou apagar contas. A V16 substitui a unicidade global pela unicidade por origem, sem alterar registros existentes.
+
+Ao desconectar, os boards que dependem da credencial são bloqueados e sua geração é incrementada na mesma transação, antes da confirmação. Webhooks e trabalhos anteriores deixam de alterar esses boards; tarefas, referências e histórico permanecem. A remoção dos hooks é assíncrona, com registro durável e até três tentativas; se falhar, a integração permanece suspensa e o registro `FAILED` exige tratamento operacional. Um administrador que tenha outra credencial com escrita pode reativar cada board explicitamente.
 
 **Erros**
 | Situação | Status |
@@ -177,12 +198,12 @@ Todos sob `/api/auth`. Nenhum exige autenticação, exceto onde indicado.
 
 ### 4.6 Solicitar recuperação — `POST /forgot-password`
 
-**Entrada**: email
+**Entrada**: email, `accountType` opcional (`TRADITIONAL` por padrão ou `GITHUB`) e `returnUrl` opcional.
 
 **Comportamento**
 - Sempre responde 200 com a mesma mensagem, exista ou não o email.
-- Quando o email existe e a conta tem senha: invalida tokens pendentes, gera novo token, dispara email.
-- Quando a conta é `GITHUB` sem senha: não envia email de recuperação (a resposta segue idêntica).
+- A conta é selecionada pela origem indicada, sem modificar a outra conta que use o mesmo endereço. Invalida tokens pendentes dessa conta, gera novo token e dispara email.
+- Contas GitHub sem senha também podem usar a recuperação para definir uma senha; após a definição, o login por senha usa seu username.
 
 **Limite de uso**: máximo 3 solicitações por hora por email e por IP. Excedido → 429.
 
@@ -242,7 +263,7 @@ Todos sob `/api/auth`. Nenhum exige autenticação, exceto onde indicado.
 1. Usuário preenche o formulário de registro.
 2. Sistema valida unicidade e força da senha.
 3. Conta é criada com senha em hash.
-4. JWT é emitido imediatamente — não há etapa de confirmação de email na versão 1.0.0.
+4. A conta fica pendente; após verificar código e senha, a pessoa entra para receber JWT.
 5. Cliente armazena o token e passa a enviá-lo em todas as requisições.
 
 ### 5.2 Login via GitHub (usuário novo)
@@ -251,12 +272,12 @@ Todos sob `/api/auth`. Nenhum exige autenticação, exceto onde indicado.
 3. Usuário autoriza.
 4. GitHub devolve o code ao callback.
 5. Sistema obtém access token e perfil.
-6. Nenhum usuário corresponde ao github id nem ao email → conta é criada.
+6. Nenhum usuário corresponde ao github id → conta GitHub é criada, mesmo se houver conta local com o mesmo email.
 7. Access token do GitHub é armazenado criptografado, para uso posterior pelos módulos de Projetos e Integração.
 8. JWT é emitido e o usuário entra no sistema.
 
 ### 5.3 Login via GitHub (conta já existente por email)
-Idêntico ao anterior até o passo 5. No passo 6, o email do GitHub coincide com uma conta `TRADITIONAL`: os dados GitHub são anexados à conta existente e o usuário mantém a possibilidade de login por senha.
+O login cria ou abre uma conta GitHub independente. Para optar por conectar uma identidade GitHub ainda não associada a outra conta, a pessoa entra na conta local, escolhe conectar, autoriza e confirma na mesma sessão e navegador.
 
 ### 5.4 Recuperação de senha
 1. Usuário informa o email na tela "Esqueci minha senha".
@@ -295,13 +316,15 @@ Idêntico ao anterior até o passo 5. No passo 6, o email do GitHub coincide com
 
 ## 8. CRITÉRIOS DE ACEITE
 
-- [ ] Registro cria conta e devolve JWT válido em uma única chamada
-- [ ] Email e username duplicados são rejeitados com 409
+- [ ] Registro cria conta pendente sem devolver JWT; código e senha confirmam o email
+- [ ] Email duplicado na mesma origem e username duplicado recebem resposta genérica, sem revelar existência de conta
 - [ ] Senha fraca é rejeitada com mensagem clara sobre a regra violada
 - [ ] Login funciona tanto com email quanto com username
 - [ ] Credenciais inválidas retornam a mesma mensagem para usuário inexistente e senha errada
 - [ ] Login via GitHub cria conta quando o usuário é novo
-- [ ] Login via GitHub vincula à conta existente quando o email coincide
+- [ ] Conta local e conta GitHub com mesmo email existem separadamente; login e projetos não se misturam
+- [ ] Email coincidente não vincula contas; conexão opcional exige confirmação autenticada no navegador iniciador
+- [ ] Recuperação seleciona a origem da conta e não altera a outra conta com mesmo email
 - [ ] Token GitHub fica disponível para os demais módulos e nunca aparece em resposta de API
 - [ ] Requisição sem JWT a endpoint protegido retorna 401
 - [ ] JWT expirado retorna 401

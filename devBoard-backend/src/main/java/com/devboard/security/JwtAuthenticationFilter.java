@@ -43,8 +43,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                      @NonNull FilterChain filterChain) throws ServletException, IOException {
         extractToken(request)
                 .flatMap(jwtTokenProvider::parseClaims)
+                .filter(claims -> Integer.valueOf(1).equals(claims.get("securityVersion", Integer.class)))
                 .map(jwtTokenProvider::getUserId)
                 .flatMap(userRepository::findById)
+                .filter(User::isEmailVerified)
                 .ifPresent(this::authenticate);
 
         filterChain.doFilter(request, response);

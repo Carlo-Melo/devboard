@@ -66,6 +66,12 @@ export class BoardSettingsComponent implements OnInit {
     if (!this.board) return;
     this.start(); this.github.sync(this.board.id).subscribe({ next: () => this.done('Sincronização agendada. Aguarde antes de atualizar o board.'), error: e => this.fail(e) });
   }
+  reconnect() {
+    if (!this.board || this.busy) return;
+    this.start(); this.github.reconnect(this.board.id).subscribe({
+      next: s => { this.done('Reconexão agendada.'); this.load(s.board.id); }, error: e => this.fail(e)
+    });
+  }
   importMembers() {
     if (!this.board) return;
     this.start(); const r = this.membersForm.getRawValue();

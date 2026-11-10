@@ -4,7 +4,9 @@ import com.devboard.dto.auth.AuthResponse;
 import com.devboard.entity.User;
 import com.devboard.entity.enums.AuthProvider;
 import com.devboard.exception.InvalidRequestException;
+import com.devboard.exception.ConflictException;
 import com.devboard.repository.UserRepository;
+import com.devboard.repository.BoardRepository;
 import com.devboard.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +17,10 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
+import com.devboard.util.HashUtil;
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 
 /**
  * Orquestra o login via GitHub OAuth (spec-authentication.md §4.3/§4.4): inicia o handshake,
@@ -33,6 +39,14 @@ public class GithubOAuthService {
     private final AuthService authService;
     private final GithubClient githubClient;
     private final GithubOAuthStateService stateService;
+    private final BoardRepository boardRepository;
+    private final GithubHookCleanupService hookCleanup;
+    private final Cache<String, PendingLink> pendingLinks = Caffeine.newBuilder()
+            .maximumSize(10000).expireAfterWrite(10, TimeUnit.MINUTES).build();
+
+    private record PendingLink(Long userId, String sessionHash, GithubClient.GithubProfile profile, String token) {
+        @Override public String toString() { return "PendingLink[redacted]"; }
+    }
 
     @Value("${app.github.client-id}")
     private String clientId;
@@ -46,8 +60,8 @@ public class GithubOAuthService {
     @Value("${app.base-url}")
     private String frontendBaseUrl;
 
-    public String buildAuthorizationUrl(String redirectUri) {
-        String state = stateService.create(redirectUri);
+    public String buildAuthorizationUrl(String redirectUri, String browser, Long userId, String sessionHash) {
+        String state = stateService.create(redirectUri, browser, userId, sessionHash);
 
         return UriComponentsBuilder.fromUriString("https://github.com/login/oauth/authorize")
                 .queryParam("client_id", clientId)
@@ -60,25 +74,87 @@ public class GithubOAuthService {
     }
 
     @Transactional
-    public String handleCallback(String code, String state) {
-        String redirectUri = stateService.consume(state)
+    public String handleCallback(String code, String state, String browser) {
+        GithubOAuthStateService.Flow flow = stateService.consume(state, browser)
                 .orElseThrow(() -> new InvalidRequestException("State do GitHub inválido ou expirado"));
 
         GithubClient.TokenResponse tokenResponse = githubClient.exchangeCode(code, clientId, clientSecret, callbackUrl);
         GithubClient.GithubProfile profile = githubClient.fetchProfile(tokenResponse.accessToken());
         String email = githubClient.fetchPrimaryVerifiedEmail(tokenResponse.accessToken());
 
+        if (flow.userId() != null) {
+            pendingLinks.put(HashUtil.sha256Hex(browser), new PendingLink(flow.userId(), flow.sessionHash(), profile, tokenResponse.accessToken()));
+            return frontendBaseUrl + "/auth/github/callback#link=confirm";
+        }
+
         User user = resolveUser(profile, email, tokenResponse.accessToken());
         AuthResponse authResponse = authService.buildAuthResponse(user);
 
         log.info("Login via GitHub bem-sucedido: userId={}, githubId={}", user.getId(), profile.id());
-        return buildFrontendRedirectUrl(authResponse, redirectUri);
+        return buildFrontendRedirectUrl(authResponse, flow.returnUrl());
+    }
+
+    @Transactional
+    public void confirmLink(Long userId, String browser, String sessionHash) {
+        if (browser == null) throw new InvalidRequestException("Vínculo inválido ou expirado");
+        String key = HashUtil.sha256Hex(browser);
+        PendingLink pending = pendingLinks.getIfPresent(key);
+        if (pending == null || !pending.userId().equals(userId) || !pending.sessionHash().equals(sessionHash)
+                || !pendingLinks.asMap().remove(key, pending)) {
+            throw new InvalidRequestException("Vínculo inválido ou expirado");
+        }
+        User user = userRepository.findLockedById(userId).orElseThrow(() -> new InvalidRequestException("Conta indisponível"));
+        userRepository.findByGithubId(pending.profile().id()).ifPresent(existing -> {
+            if (!existing.getId().equals(userId)) throw new ConflictException("Identidade GitHub já vinculada.");
+        });
+        if (user.getGithubId() != null && !user.getGithubId().equals(pending.profile().id())) {
+            throw new ConflictException("Desconecte a identidade GitHub anterior antes de conectar outra.");
+        }
+        user.setGithubId(pending.profile().id());
+        user.setGithubUsername(pending.profile().login());
+        user.setGithubToken(pending.token());
+        user.setGithubLinkVerified(true);
+    }
+
+    @Transactional
+    public void disconnect(Long userId) {
+        User user = userRepository.findLockedById(userId).orElseThrow(() -> new InvalidRequestException("Conta indisponível"));
+        if (user.getPassword() == null) throw new InvalidRequestException("Defina uma senha antes de desconectar o GitHub.");
+        String token = user.getGithubToken();
+        for (var board : boardRepository.findLockedByGithubUserId(userId)) {
+            hookCleanup.queue(board, token);
+            board.setGithubReauthRequired(true);
+            board.setGithubGeneration(board.getGithubGeneration() + 1);
+            board.setGithubHookId(null);
+        }
+        user.setGithubLinkVerified(false);
+        user.setGithubId(null);
+        user.setGithubUsername(null);
+        user.setGithubToken(null);
     }
 
     private User resolveUser(GithubClient.GithubProfile profile, String email, String accessToken) {
-        User user = userRepository.findByGithubId(profile.id())
-                .or(() -> userRepository.findByEmail(email))
-                .orElseGet(() -> createUser(profile, email));
+        User linked = userRepository.findLockedByGithubId(profile.id()).orElse(null);
+        User user;
+        if (linked != null) {
+            user = linked;
+        } else {
+            user = userRepository.findHistoricalGithubAccount(profile.id()).orElse(null);
+            if (user == null) {
+                user = createUser(profile, email);
+            } else {
+                // O GitHub autenticou o mesmo ID que criou esta conta; nunca restaura
+                // automaticamente vínculos históricos em contas TRADITIONAL.
+                user.setEmail(email);
+                user.setEmailVerified(true);
+                user.setGithubLinkVerified(true);
+                user.setGithubHistoricalId(null);
+            }
+        }
+
+        if (user.getId() != null && (!user.isGithubLinkVerified() || !user.isEmailVerified())) {
+            throw new ConflictException("Não foi possível concluir o login pelo GitHub.");
+        }
 
         user.setGithubId(profile.id());
         user.setGithubUsername(profile.login());
@@ -98,6 +174,8 @@ public class GithubOAuthService {
         user.setAvatarUrl(profile.avatarUrl());
         user.setAuthProvider(AuthProvider.GITHUB);
         user.setPassword(null);
+        user.setEmailVerified(true);
+        user.setGithubLinkVerified(true);
 
         log.info("Nova conta criada via login GitHub: githubId={}", profile.id());
         return user;

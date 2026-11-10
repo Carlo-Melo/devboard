@@ -101,6 +101,7 @@ describe('ProjectFormComponent', () => {
     await configure('1');
     projectServiceSpy.getById.and.returnValue(of(projectResponse()));
     projectServiceSpy.update.and.returnValue(of(projectResponse({ name: 'Projeto Editado' })));
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
 
     const fixture = createComponent();
     fixture.componentInstance.form.setValue({ name: 'Projeto Editado', description: '' });

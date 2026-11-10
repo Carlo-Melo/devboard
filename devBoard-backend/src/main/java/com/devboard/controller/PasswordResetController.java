@@ -25,7 +25,11 @@ public class PasswordResetController {
     @RateLimit(key = "#request.email", limit = 3, window = 3600)
     @PostMapping("/forgot-password")
     public MessageResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        passwordResetService.forgotPassword(request.getEmail());
+        if (request.getAccountType() == com.devboard.entity.enums.AuthProvider.GITHUB) {
+            passwordResetService.forgotPassword(request.getEmail(), request.getReturnUrl(), request.getAccountType());
+        } else {
+            passwordResetService.forgotPassword(request.getEmail(), request.getReturnUrl());
+        }
         return new MessageResponse(true, "Se o email existir em nossa base, você receberá as instruções de recuperação.");
     }
 
