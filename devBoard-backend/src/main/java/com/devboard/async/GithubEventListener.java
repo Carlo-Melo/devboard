@@ -21,6 +21,9 @@ public class GithubEventListener {
                 log.warn("GitHub requer reautenticação: boardId={}", event.boardId()); return;
             } catch (ExternalServiceException | RateLimitExceededException e) {
                 log.warn("Falha transitória GitHub: boardId={}, operação={}, tentativa={}", event.boardId(), event.operation(), attempt);
+                // A resposta pode ter se perdido depois da criação remota. Sem um registro
+                // durável e conciliação pelo marcador, repetir poderia criar outra issue.
+                if ("CREATE_ISSUE".equals(event.operation())) return;
                 if (attempt == 3 || !pause(attempt)) return;
             } catch (Exception e) {
                 log.error("Falha GitHub: boardId={}, operação={}, tipo={}", event.boardId(), event.operation(), e.getClass().getSimpleName()); return;

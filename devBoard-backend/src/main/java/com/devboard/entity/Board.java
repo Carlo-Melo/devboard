@@ -72,6 +72,8 @@ public class Board {
     private boolean moveOnPrMerge = true;
     private boolean importIssues = true;
     private boolean closeIssueOnDone = true;
+    @Column(nullable = false)
+    private boolean createIssueOnBacklog;
     private String branchPattern = "feature/task-{id}-{title}";
     public boolean hasGithubRepo() { return githubRepoId != null; }
 

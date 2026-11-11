@@ -97,7 +97,16 @@ public class GithubRepositoryClient {
         });
     }
     public JsonNode createIssue(String token, long repoId, String title, String body) {
-        return call(() -> issueNode(github(token).getRepositoryById(repoId).createIssue(title).body(body == null ? "" : body).create()));
+        GHIssue created = call(() -> github(token).getRepositoryById(repoId).createIssue(title).body(body == null ? "" : body).create());
+        // Once create() returns, any failure while reading the response is ambiguous.
+        try {
+            ObjectNode result = json.createObjectNode();
+            result.put("id", created.getId()).put("number", created.getNumber())
+                    .put("html_url", created.getHtmlUrl().toString())
+                    .put("state", created.getState().name().toLowerCase(Locale.ROOT));
+            return result;
+        }
+        catch (RuntimeException e) { throw new ExternalServiceException("Resposta da criação de issue indisponível"); }
     }
     public void issueState(String token, long repoId, int number, boolean closed) {
         call(() -> { GHIssue i = github(token).getRepositoryById(repoId).getIssue(number); if (closed) i.close(); else i.reopen(); return null; });

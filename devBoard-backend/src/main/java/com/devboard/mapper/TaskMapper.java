@@ -17,11 +17,16 @@ import java.util.List;
 public class TaskMapper {
 
     private final UserMapper userMapper;
+    private final com.devboard.repository.GithubIssueCreationRepository issueCreations;
 
     public TaskResponse toResponse(Task task, List<TaskComment> comments, List<TaskActivity> activities) {
+        var issueCreation = issueCreations.findByTaskId(task.getId());
         return TaskResponse.builder()
                 .id(task.getId())
-                .githubIssueId(task.getGithubIssueId()).githubIssueUrl(task.getGithubIssueUrl())
+                .githubIssueId(task.getGithubIssueId()).githubIssueNumber(task.getGithubIssueNumber()).githubIssueUrl(task.getGithubIssueUrl())
+                .githubIssueState(task.getGithubIssueState())
+                .githubIssueCreationStatus(task.getGithubIssueId() != null ? "LINKED" : issueCreation.map(o -> o.getStatus().name()).orElse("NOT_REQUESTED"))
+                .githubIssueCreationRepository(issueCreation.map(o -> o.getRepositoryName()).orElse(null))
                 .githubPrId(task.getGithubPrId()).githubPrUrl(task.getGithubPrUrl())
                 .githubPrState(task.getGithubPrState() == null ? null : task.getGithubPrState().name())
                 .branch(task.getBranch()).labels(task.getLabels().stream().map(LabelMapper::response).toList())

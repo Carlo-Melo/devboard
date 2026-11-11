@@ -23,4 +23,9 @@
     <include file="db/changelog/V15__suspend_unverified_github_boards.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/V16__separate_login_accounts.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/V17__repair_unverified_github_links.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V18__board_issue_automation.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V19__github_issue_creation.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V20__github_issue_state.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V21__issue_creation_retry.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V22__issue_creation_origin.sql" relativeToChangelogFile="false"/>
 </databaseChangeLog>

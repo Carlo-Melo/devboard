@@ -96,6 +96,7 @@ public class Task {
     private Long githubIssueId;
     private Integer githubIssueNumber;
     private String githubIssueUrl;
+    private String githubIssueState;
     private Long githubPrId;
     private String githubPrUrl;
     @Enumerated(EnumType.STRING)

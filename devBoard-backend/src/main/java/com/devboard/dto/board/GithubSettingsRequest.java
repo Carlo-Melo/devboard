@@ -11,6 +11,7 @@ public class GithubSettingsRequest {
     private boolean moveOnPrMerge = true;
     private boolean importIssues = true;
     private boolean closeIssueOnDone = true;
+    private Boolean createIssueOnBacklog;
     @NotBlank @Size(max = 255) private String branchPattern = "feature/task-{id}-{title}";
     @NotBlank @Size(max = 255) private String defaultBaseBranch = "main";
     private List<@NotBlank @Size(max = 255) String> watchedBranches = List.of();

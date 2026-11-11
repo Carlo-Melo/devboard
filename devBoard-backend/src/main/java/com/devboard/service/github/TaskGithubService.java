@@ -20,6 +20,9 @@ public class TaskGithubService {
     private final PermissionService permissions;
     private final GithubRepositoryClient client;
     private final ApplicationEventPublisher events;
+    private final IssueCreationService issueCreations;
+    private final BoardRepository boards;
+    private final jakarta.persistence.EntityManager entityManager;
     @Transactional public void branch(Long id, CreateBranchRequest r, Long userId) {
         Task t = task(id); permissions.requireRole(t.resolveProjectId(), userId, ProjectRole.DEVELOPER);
         Board b = linked(t);
@@ -34,10 +37,11 @@ public class TaskGithubService {
         events.publishEvent(job("BRANCH", b, t, userId, base + "\n" + name));
     }
     @Transactional public void link(Long id, Long issueId, Long userId) {
-        Task t = task(id); permissions.requireTaskEditable(t, userId); attachIssue(t, issueId, userId);
+        Task t = lockedTask(id, userId); attachIssue(t, issueId, userId);
     }
     /** Internal helper for creation; permissions are checked by the creating service first. */
     public void attachIssue(Task t, Long issueId, Long userId) {
+        issueCreations.requireNoActiveOperation(t);
         Board b = linked(t);
         var existing = tasks.findByColumnBoardIdAndGithubIssueId(b.getId(), issueId);
         if (existing.isPresent() && !existing.get().getId().equals(t.getId())) throw new ConflictException("Issue já vinculada a outra tarefa neste board");
@@ -45,17 +49,18 @@ public class TaskGithubService {
         if (u.getGithubToken() == null) throw new UnauthorizedException("GitHub não conectado");
         var issue = client.issueById(u.getGithubToken(), b.getGithubRepoId(), issueId);
         t.setGithubIssueId(issueId); t.setGithubIssueNumber(issue.path("number").asInt()); t.setGithubIssueUrl(issue.path("html_url").asText());
+        t.setGithubIssueState(issue.path("state").asText("").toUpperCase(Locale.ROOT));
         if (t.getDescription() == null || t.getDescription().isBlank()) t.setDescription(issue.path("body").asText(null));
         if (t.getId() != null) events.publishEvent(new TaskActivityEvent(t, userId, TaskActivityType.GITHUB_ISSUE_LINKED, "Issue vinculada"));
     }
     @Transactional public void unlink(Long id, Long userId) {
         Task t = task(id); permissions.requireTaskEditable(t, userId); linked(t);
-        t.setGithubIssueId(null); t.setGithubIssueNumber(null); t.setGithubIssueUrl(null);
+        t.setGithubIssueId(null); t.setGithubIssueNumber(null); t.setGithubIssueUrl(null); t.setGithubIssueState(null);
     }
     @Transactional public void createIssue(Long id, Long userId) {
-        Task t = task(id); permissions.requireTaskEditable(t, userId); Board b = linked(t);
+        Task t = lockedTask(id, userId); Board b = linked(t);
         if (t.getGithubIssueId() != null) throw new ConflictException("Tarefa já possui issue");
-        events.publishEvent(job("CREATE_ISSUE", b, t, userId, null));
+        issueCreations.schedule(t, userId);
     }
     @Transactional public void queueIssueState(Long id, boolean closed, Long userId) {
         Task t = task(id); Board b = t.getColumn().getBoard();
@@ -66,6 +71,15 @@ public class TaskGithubService {
     }
     private GithubJobEvent job(String op, Board b, Task t, Long userId, String value) { return new GithubJobEvent(op,b.getId(),b.getGithubRepoId(),userId,null,t.getId(),value,b.getGithubGeneration()); }
     private Task task(Long id) { return tasks.findByIdWithDetails(id).orElseThrow(() -> new ResourceNotFoundException("Tarefa não encontrada")); }
+    private Task lockedTask(Long id, Long userId) {
+        Task initial = task(id);
+        permissions.requireTaskEditable(initial, userId);
+        Board board = boards.findLockedById(initial.getColumn().getBoard().getId()).orElseThrow(() -> new ResourceNotFoundException("Quadro não encontrado"));
+        entityManager.refresh(board);
+        entityManager.refresh(initial, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        permissions.requireTaskEditable(initial, userId);
+        return initial;
+    }
     private Board linked(Task t) {
         Board b = t.getColumn().getBoard();
         permissions.requireActiveBoard(b);

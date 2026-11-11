@@ -29,6 +29,7 @@ public class GithubEventProcessor {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final ApplicationEventPublisher events;
+    private final IssueCreationService issueCreations;
     private static final Pattern REFERENCE = Pattern.compile("#(\\d+)");
     private static final Pattern BRANCH = Pattern.compile("(?:^|/)task-(\\d+)(?:-|$)");
 
@@ -124,6 +125,7 @@ public class GithubEventProcessor {
         if (issue.has("pull_request")) return;
         long issueId = issue.path("id").asLong();
         if (issueId <= 0) return;
+        if (Set.of("opened", "sync").contains(action) && issueCreations.reconcile(b, issue)) return;
         if (Set.of("closed", "reopened", "labeled", "unlabeled").contains(action)) {
             int consumed = jdbc.update("DELETE FROM github_outgoing_operations WHERE id = (SELECT id FROM github_outgoing_operations WHERE repository_id = ? AND issue_id = ? AND action = ? AND created_at > CURRENT_TIMESTAMP - INTERVAL '1 hour' ORDER BY id LIMIT 1)", b.getGithubRepoId(), issueId, action);
             if (consumed > 0) return;
@@ -136,12 +138,14 @@ public class GithubEventProcessor {
             t = new Task(); t.setColumn(backlog); t.setCreator(b.getProject().getOwner()); t.setType(TaskType.DEV);
             t.setPosition((int) tasks.countByColumnIdAndArchivedFalse(backlog.getId()));
             t.setGithubIssueId(issueId); t.setGithubIssueNumber(issue.path("number").asInt()); t.setGithubIssueUrl(issue.path("html_url").asText());
-            t.setTitle(issue.path("title").asText()); t.setDescription(issue.path("body").asText(null));
+            t.setTitle(issue.path("title").asText()); t.setDescription(issueCreations.visibleBody(b, issue.path("body").asText(null)));
             tasks.save(t); activity(t, TaskActivityType.CREATED, "Tarefa importada do GitHub", Map.of());
         }
         if (Boolean.TRUE.equals(t.getArchived())) return;
+        String state = issue.path("state").asText("");
+        if (state.equalsIgnoreCase("open") || state.equalsIgnoreCase("closed")) t.setGithubIssueState(state.toUpperCase(Locale.ROOT));
         if ((action.equals("edited") || action.equals("sync")) && !t.isGithubManuallyEdited()) {
-            t.setTitle(issue.path("title").asText()); t.setDescription(issue.path("body").asText(null));
+            t.setTitle(issue.path("title").asText()); t.setDescription(issueCreations.visibleBody(b, issue.path("body").asText(null)));
         }
         if (Set.of("opened", "labeled", "unlabeled", "sync").contains(action)) importLabels(b, t, issue.path("labels"));
         if (Set.of("opened", "assigned", "unassigned", "sync").contains(action)) {

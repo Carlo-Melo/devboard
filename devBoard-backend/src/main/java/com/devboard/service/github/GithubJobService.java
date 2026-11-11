@@ -76,13 +76,6 @@ public class GithubJobService {
                 client.branch(token, b.getGithubRepoId(), values[0], values[1]); t.setBranch(values[1]);
                 events.publishEvent(new TaskActivityEvent(t, job.userId(), TaskActivityType.BRANCH_CREATED, "Branch criada: " + values[1]));
             }
-            case "CREATE_ISSUE" -> {
-                if (t.getGithubIssueId() != null) return;
-                var issue = client.createIssue(token, b.getGithubRepoId(), t.getTitle(), t.getDescription());
-                t.setGithubIssueId(issue.path("id").asLong()); t.setGithubIssueNumber(issue.path("number").asInt()); t.setGithubIssueUrl(issue.path("html_url").asText());
-                events.publishEvent(new TaskActivityEvent(t, job.userId(), TaskActivityType.GITHUB_ISSUE_LINKED, "Issue criada no GitHub"));
-                syncLabels(token, b, t);
-            }
             case "LABELS" -> syncLabels(token, b, t);
             default -> throw new InvalidRequestException("Operação GitHub desconhecida");
         }

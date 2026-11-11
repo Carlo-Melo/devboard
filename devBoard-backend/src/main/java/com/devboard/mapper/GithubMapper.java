@@ -12,7 +12,7 @@ public class GithubMapper {
     private final BoardMapper boards;
     public GithubSettingsResponse settings(Board b) {
         return new GithubSettingsResponse(boards.toResponse(b, List.of()), b.isMoveOnCommit(), b.isMoveOnPrOpen(),
-                b.isMoveOnPrMerge(), b.isImportIssues(), b.isCloseIssueOnDone(), b.getBranchPattern());
+                b.isMoveOnPrMerge(), b.isImportIssues(), b.isCloseIssueOnDone(), b.isCreateIssueOnBacklog(), b.getBranchPattern());
     }
     public GithubRepoResponse repository(RepositoryData r, boolean linked) {
         return new GithubRepoResponse(r.id(), r.fullName(), r.description(), r.url(), r.defaultBranch(), linked,
