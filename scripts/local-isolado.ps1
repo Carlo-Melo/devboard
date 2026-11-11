@@ -8,7 +8,6 @@ $root = Split-Path -Parent $PSScriptRoot
 $runtime = Join-Path $env:TEMP 'devboard-local-validation'
 $passwordFile = Join-Path $runtime 'db-password'
 $databaseContainer = 'devboard-local-validation'
-$mailContainer = 'devboard-local-mail'
 
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     throw 'Docker nao encontrado. Instale e inicie o Docker Desktop.'
@@ -40,16 +39,6 @@ if (-not $existingDatabase) {
     if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel iniciar o PostgreSQL isolado.' }
 }
 
-$existingMail = docker ps -a --filter "name=^${mailContainer}$" --format '{{.Names}}'
-if (-not $existingMail) {
-    docker run -d --name $mailContainer -p 127.0.0.1:1025:1025 `
-        -p 127.0.0.1:8025:8025 axllent/mailpit:latest | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel criar o servidor de email local.' }
-} else {
-    docker start $mailContainer | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel iniciar o servidor de email local.' }
-}
-
 $ready = $false
 for ($attempt = 0; $attempt -lt 30; $attempt++) {
     docker exec $databaseContainer pg_isready -U devboard_test -d devboard_local *> $null
@@ -61,12 +50,7 @@ if (-not $ready) { throw 'PostgreSQL isolado nao ficou pronto. Confira os logs d
 $env:DB_URL = 'jdbc:postgresql://localhost:55432/devboard_local'
 $env:DB_USER = 'devboard_test'
 $env:DB_PASSWORD = $password
-$env:MAIL_HOST = 'localhost'
-$env:MAIL_PORT = '1025'
-$env:MAIL_FROM = 'devboard@localhost'
-$env:SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH = 'false'
-$env:SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE = 'false'
 $env:APP_GITHUB_CLEANUP_ENABLED = 'false'
-Write-Host 'Banco isolado: localhost:55432. Emails locais: http://localhost:8025.'
+Write-Host 'Banco isolado: localhost:55432. Emails usam a configuracao SMTP do ambiente ou .env.'
 Write-Host 'O backend usara o .env para as demais configuracoes. Ctrl+C encerra apenas o backend.'
 & (Join-Path $root 'scripts/github-local.ps1') -Action backend -MavenCommand $MavenCommand
