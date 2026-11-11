@@ -138,6 +138,30 @@ describe('LiquidBackgroundComponent', () => {
     expect(frames.size).toBe(0);
   });
 
+  it('interrompe e retoma a animação quando a preferência do perfil muda', async () => {
+    const root = document.documentElement;
+    const attribute = 'data-background-animation-disabled';
+    const previous = root.hasAttribute(attribute);
+    try {
+      root.setAttribute(attribute, '');
+      mount();
+      expect(host.classList.contains('is-disabled')).toBeTrue();
+      expect(contextSpy).not.toHaveBeenCalled();
+
+      root.removeAttribute(attribute);
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      expect(host.classList.contains('is-disabled')).toBeFalse();
+      expect(frames.size).toBe(1);
+
+      root.setAttribute(attribute, '');
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
+      expect(host.classList.contains('is-disabled')).toBeTrue();
+      expect(frames.size).toBe(0);
+    } finally {
+      root.toggleAttribute(attribute, previous);
+    }
+  });
+
   it('mantém somente o fallback quando WebGL não está disponível', () => {
     contextSpy.and.returnValue(null);
     mount();

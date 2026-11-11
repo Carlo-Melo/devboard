@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { ThemeService } from '../../../core/services/theme.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserResponse } from '../../../core/models/auth.models';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -20,7 +21,7 @@ export class AppShellComponent implements OnInit {
   accountOpen = false;
   isMobile = window.innerWidth < 768;
 
-  constructor(private auth: AuthService, public router: Router) {}
+  constructor(private auth: AuthService, public router: Router, public theme: ThemeService) {}
 
   ngOnInit(): void {
     this.auth.getMe().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: user => this.user = user, error: () => {} });

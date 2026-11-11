@@ -72,8 +72,13 @@ export class LiquidBackgroundComponent implements AfterViewInit, OnDestroy {
     });
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.host.nativeElement);
-    // Tokens currently use a single dark theme. Also support runtime root/body overrides.
-    this.themeObserver = new MutationObserver(() => this.updatePalette());
+    this.themeObserver = new MutationObserver(records => {
+      if (records.some(record => record.target === this.document.documentElement
+        && record.attributeName === 'data-background-animation-disabled')) {
+        this.synchronize();
+      }
+      this.updatePalette();
+    });
     for (const element of [this.document.documentElement, this.document.body]) {
       this.themeObserver.observe(element, { attributes: true });
     }
@@ -81,7 +86,8 @@ export class LiquidBackgroundComponent implements AfterViewInit, OnDestroy {
   }
 
   private synchronize(): void {
-    const disabled = this.preferences.some(preference => preference.matches);
+    const disabled = this.document.documentElement.hasAttribute('data-background-animation-disabled')
+      || this.preferences.some(preference => preference.matches);
     this.host.nativeElement.classList.toggle('is-disabled', disabled);
     const paused = disabled || this.document.hidden;
     this.host.nativeElement.classList.toggle('is-paused', paused);
@@ -137,7 +143,9 @@ export class LiquidBackgroundComponent implements AfterViewInit, OnDestroy {
       context.fillRect(0, 0, 1, 1);
       palette[name] = Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3).map(channel => channel / 255);
     }
-    this.renderer.setPalette(palette);
+    const emphasis = Number(this.window!.getComputedStyle(this.host.nativeElement)
+      .getPropertyValue('--liquid-emphasis')) || 1;
+    this.renderer.setPalette(palette, emphasis);
   }
 
   private readonly animate = (timestamp: number): void => {

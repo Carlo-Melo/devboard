@@ -3,8 +3,7 @@
   <button *ngIf="menuOpen" class="sidebar-backdrop" aria-label="Fechar navegação" (click)="menuOpen = false"></button>
   <aside class="sidebar" [class.is-open]="menuOpen" [attr.inert]="isMobile && !menuOpen ? '' : null" [cdkTrapFocus]="isMobile && menuOpen" [cdkTrapFocusAutoCapture]="isMobile && menuOpen" aria-label="Navegação principal">
     <button *ngIf="isMobile" class="close-navigation btn-ghost" aria-label="Fechar navegação" (click)="menuOpen = false">×</button>
-    <a class="brand" routerLink="/projects" aria-label="devBoard — Home" (click)="closeMenus()"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-name">dev<span>Board</span><small>WORKSPACE</small></span></a>
-    <div class="workspace-label"><span class="workspace-monogram">W</span><div>Meu workspace<small>Seu espaço de desenvolvimento</small></div></div>
+    <a class="brand" routerLink="/projects" aria-label="DevBoard — Home" (click)="closeMenus()"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Dev<span>Board</span><small>WORKSPACE</small></span></a>
     <span class="nav-label">ORGANIZAR</span>
     <nav>
       <a aria-label="Home" title="Home" routerLink="/projects" [class.active]="isHomeActive" [attr.aria-current]="isHomeActive ? 'page' : null" (click)="closeMenus()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-7h6v7"/></svg><span>Home</span></a>
@@ -12,7 +11,6 @@
       <a aria-label="Meus repositórios" title="Meus repositórios" routerLink="/repositories" [class.active]="currentPath === '/repositories'" [attr.aria-current]="currentPath === '/repositories' ? 'page' : null" (click)="closeMenus()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h9l5 5v10H5z"/><path d="M14 4.5v5h5M8 13h8M8 16h8"/></svg><span>Meus repositórios</span></a>
       <a aria-label="Criar projeto" title="Criar projeto" routerLink="/projects/new" [class.active]="currentPath === '/projects/new'" [attr.aria-current]="currentPath === '/projects/new' ? 'page' : null" (click)="closeMenus()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Criar projeto</span></a>
     </nav>
-    <div class="sidebar-note"><span class="note-symbol" aria-hidden="true">⌘</span><strong>Menos ruído.<br>Mais progresso.</strong><p>Do primeiro passo à última entrega, um lugar para organizar o trabalho.</p></div>
     <div class="sidebar-footer"><span class="status-dot"></span><span>devBoard</span><small>Workspace pessoal</small></div>
   </aside>
   <div class="workspace-main">
@@ -24,7 +22,23 @@
           <span class="avatar">{{ (user?.fullName || user?.username || 'DB').slice(0, 2).toUpperCase() }}</span>
           <span class="account-name"><strong>{{ user?.fullName || user?.username || 'Minha conta' }}</strong><small>{{ user?.email }}</small></span><span aria-hidden="true">⌄</span>
         </button>
-        <div *ngIf="accountOpen" class="account-popover"><span>MINHA CONTA</span><p>{{ user?.email }}</p><button class="btn-secondary" (click)="logout()">Sair da conta <span aria-hidden="true">↗</span></button></div>
+        <div *ngIf="accountOpen" class="account-popover">
+          <span>MINHA CONTA</span>
+          <p>{{ user?.email }}</p>
+          <label class="theme-toggle">
+            <span>Modo claro</span>
+            <input #lightMode type="checkbox" role="switch" [checked]="theme.theme === 'light'"
+              (change)="theme.setLightMode(lightMode.checked)">
+            <span class="theme-track" aria-hidden="true"></span>
+          </label>
+          <label class="theme-toggle">
+            <span>Animar fundo</span>
+            <input #animateBackground type="checkbox" role="switch" [checked]="theme.backgroundAnimationEnabled"
+              (change)="theme.setBackgroundAnimation(animateBackground.checked)">
+            <span class="theme-track" aria-hidden="true"></span>
+          </label>
+          <button class="btn-secondary" (click)="logout()">Sair da conta <span aria-hidden="true">↗</span></button>
+        </div>
       </div>
     </header>
     <main id="workspace-content" tabindex="-1"><ng-content /></main>

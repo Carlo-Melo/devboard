@@ -23,6 +23,25 @@ describe('AppShellComponent', () => {
     expect(fixture.nativeElement.querySelector('.account-popover')).toBeNull();
   });
 
+
+  it('expõe a chave de tema com nome e estado e alterna sem recriar o conteúdo', () => {
+    const fixture = TestBed.createComponent(AppShellComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.theme.setLightMode(false);
+    fixture.nativeElement.querySelector('.account-trigger').click();
+    fixture.detectChanges();
+    const toggle = fixture.nativeElement.querySelector('input[role="switch"]') as HTMLInputElement;
+    expect(toggle.labels?.[0].textContent).toContain('Modo claro');
+    expect(toggle.checked).toBeFalse();
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.checked).toBeTrue();
+    expect(fixture.componentInstance.theme.theme).toBe('light');
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.checked).toBeFalse();
+  });
+
   it('clears the local session even if the logout request fails', () => {
     auth.logout.and.returnValue(throwError(() => ({ status: 503 })));
     const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl');
