@@ -2,6 +2,8 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { CdkScrollable } from '@angular/cdk/scrolling';
+import { BoardPanDirective } from './board-pan.directive';
 import {
   CdkDrag,
   CdkDragDrop,
@@ -29,7 +31,7 @@ function emptyColumnForm(): ColumnForm {
 @Component({
   selector: 'app-board-view',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, CdkDropListGroup, CdkDropList, CdkDrag],
+  imports: [CommonModule, RouterLink, FormsModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable, BoardPanDirective],
   templateUrl: './board-view.component.html',
   styleUrl: './board-view.component.scss'
 })

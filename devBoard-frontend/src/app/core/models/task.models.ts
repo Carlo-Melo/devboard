@@ -114,6 +114,10 @@ export interface ActivityResponse {
 }
 
 export interface TaskResponse extends GithubTaskFields {
+  githubIssueNumber?: number;
+  githubIssueState?: 'OPEN' | 'CLOSED';
+  githubIssueCreationRepository?: string;
+  githubIssueCreationStatus: 'NOT_REQUESTED' | 'PENDING' | 'IN_PROGRESS' | 'LINKED' | 'FAILED' | 'CANCELLED' | 'RECONCILIATION_REQUIRED';
   id: number;
   projectId: number;
   boardId: number;

@@ -5,6 +5,7 @@ import { TaskDetailComponent } from './task-detail.component';
 import { TaskService } from '../../../core/services/task.service';
 import { ProjectService } from '../../../core/services/project.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { GithubService } from '../../../core/services/github.service';
 import { TaskResponse } from '../../../core/models/task.models';
 import { ApiError } from '../../../core/models/api-error.model';
 
@@ -36,6 +37,7 @@ describe('TaskDetailComponent', () => {
       comments: [],
       activities: [],
       labels: [],
+      githubIssueCreationStatus: 'NOT_REQUESTED',
       ...overrides
     };
   }
@@ -47,7 +49,7 @@ describe('TaskDetailComponent', () => {
     projectServiceSpy = jasmine.createSpyObj('ProjectService', ['getById']);
     authServiceSpy = jasmine.createSpyObj('AuthService', ['getMe']);
     authServiceSpy.getMe.and.returnValue(of(currentUser));
-    projectServiceSpy.getById.and.returnValue(of({ members: [] } as any));
+    projectServiceSpy.getById.and.returnValue(of({ owner: currentUser, members: [], currentUserRole: 'ADMIN' } as any));
 
     await TestBed.configureTestingModule({
       imports: [TaskDetailComponent],
@@ -55,8 +57,9 @@ describe('TaskDetailComponent', () => {
         { provide: TaskService, useValue: taskServiceSpy },
         { provide: ProjectService, useValue: projectServiceSpy },
         { provide: AuthService, useValue: authServiceSpy },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '42' } } } },
-        provideRouter([])
+        { provide: GithubService, useValue: jasmine.createSpyObj('GithubService', ['createIssue']) },
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '42' } } } }
       ]
     }).compileComponents();
 
@@ -77,6 +80,33 @@ describe('TaskDetailComponent', () => {
     expect(fixture.componentInstance.task?.title).toBe('Implementar login');
     expect(fixture.componentInstance.isLoading).toBeFalse();
     expect(fixture.componentInstance.currentUserId).toBe(1);
+  });
+  it('exibe issue confirmada com número e estado', () => {
+    taskServiceSpy.getById.and.returnValue(of(taskResponse({ githubIssueCreationStatus: 'LINKED', githubIssueNumber: 73, githubIssueState: 'OPEN', githubIssueUrl: 'https://github.com/org/repo/issues/73' })));
+    const fixture = createComponent();
+    expect(fixture.nativeElement.textContent).toContain('Issue #73');
+    expect(fixture.nativeElement.textContent).toContain('Aberta');
+  });
+  it('não oferece repetição cega quando a criação exige conciliação', () => {
+    taskServiceSpy.getById.and.returnValue(of(taskResponse({ githubIssueCreationStatus: 'RECONCILIATION_REQUIRED' })));
+    const fixture = createComponent();
+    expect(fixture.nativeElement.textContent).toContain('Conciliação necessária');
+    expect(fixture.nativeElement.textContent).not.toContain('Tentar novamente');
+  });
+
+  it('shows commit details and a safe GitHub link in the history', () => {
+    taskServiceSpy.getById.and.returnValue(of(taskResponse({ activities: [{
+      id: 1, taskId: 42, type: 'COMMIT_RECEIVED', description: 'Commit recebido', createdAt: new Date().toISOString(),
+      metadata: JSON.stringify({ hash: 'abcdef123456', message: 'Implementa tela', author: 'Maria', url: 'https://github.com/org/repo/commit/abcdef' })
+    }] })));
+    const fixture = createComponent();
+    const content: HTMLElement = fixture.nativeElement;
+    expect(content.textContent).toContain('abcdef1');
+    expect(content.textContent).toContain('Implementa tela');
+    expect(content.textContent).toContain('Maria');
+    expect(content.querySelector('a[href="https://github.com/org/repo/commit/abcdef"]')).not.toBeNull();
+    expect(fixture.componentInstance.commitDetails({ type: 'COMMIT_RECEIVED', metadata: '{' } as any)).toBeNull();
+    expect(fixture.componentInstance.commitDetails({ type: 'COMMIT_RECEIVED', metadata: JSON.stringify({ hash: 'abc', message: 'm', author: 'a', url: 'javascript:alert(1)' }) } as any)?.url).toBeNull();
   });
 
   it('should show a not-found message on 404', () => {
@@ -109,18 +139,30 @@ describe('TaskDetailComponent', () => {
     expect(fixture.componentInstance.newCommentContent).toBe('');
   });
 
-  it('should save edits and exit edit mode', () => {
+  it('exibe os campos imediatamente e permite atribuir a tarefa ao dono', () => {
     taskServiceSpy.getById.and.returnValue(of(taskResponse()));
     const fixture = createComponent();
-    fixture.componentInstance.startEdit();
+    expect(fixture.nativeElement.querySelector('#title')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#assignee').textContent).toContain('joao_dev');
     fixture.componentInstance.editForm.title = 'Novo título';
-    const updated = taskResponse({ title: 'Novo título' });
+    fixture.componentInstance.editForm.assigneeId = currentUser.id;
+    const updated = taskResponse({ title: 'Novo título', assignee: currentUser });
     taskServiceSpy.update.and.returnValue(of(updated));
 
     fixture.componentInstance.saveEdit();
 
     expect(fixture.componentInstance.task?.title).toBe('Novo título');
-    expect(fixture.componentInstance.isEditing).toBeFalse();
+    expect(taskServiceSpy.update).toHaveBeenCalledWith(42, jasmine.objectContaining({ assigneeId: currentUser.id }));
+    expect(fixture.componentInstance.editForm.assigneeId).toBe(currentUser.id);
+    expect(fixture.nativeElement.querySelector('#title')).not.toBeNull();
+  });
+
+  it('mantém a tarefa somente para leitura quando o usuário não pode editar', () => {
+    projectServiceSpy.getById.and.returnValue(of({ owner: author, members: [], currentUserRole: 'VIEWER' } as any));
+    taskServiceSpy.getById.and.returnValue(of(taskResponse()));
+    const fixture = createComponent();
+    expect(fixture.nativeElement.querySelector('#title')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Sobre esta tarefa');
   });
 
   it('should navigate to the board after archiving', () => {

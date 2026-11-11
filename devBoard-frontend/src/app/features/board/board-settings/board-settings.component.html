@@ -17,14 +17,16 @@
         </fieldset>
       </form>
     </section>
-    <section class="card"><h2>Repositório GitHub</h2>
+    <section class="card repository-settings"><h2 class="card-heading">Repositório GitHub</h2>
       <ng-container *ngIf="board.githubRepoId; else noRepository">
-        <a [href]="board.githubRepoUrl" target="_blank" rel="noopener noreferrer">{{ board.githubRepoOwner }}/{{ board.githubRepoName }}</a>
-        <p>Última sincronização: {{ board.lastSyncAt ? (board.lastSyncAt | date:'short') : 'Aguardando primeira sincronização' }}</p>
-        <p role="alert" *ngIf="board.githubReauthRequired">Integração suspensa. Um administrador com GitHub conectado e acesso de escrita pode reativá-la.</p>
-        <button *ngIf="canManage && board.githubReauthRequired" [disabled]="busy" (click)="reconnect()">Reativar com meu GitHub</button>
+        <a class="repository-link" [href]="board.githubRepoUrl" target="_blank" rel="noopener noreferrer">{{ board.githubRepoOwner }}/{{ board.githubRepoName }} ↗</a>
+        <p class="settings-hint">Última sincronização: {{ board.lastSyncAt ? (board.lastSyncAt | date:'short') : 'Aguardando primeira sincronização' }}</p>
+        <p class="alert alert-error" role="alert" *ngIf="board.githubReauthRequired">Integração suspensa. Um administrador com GitHub conectado e acesso de escrita pode reativá-la.</p>
+        <div class="repository-actions">
+        <button *ngIf="canManage && board.githubReauthRequired" class="btn-secondary" [disabled]="busy" (click)="reconnect()">Reativar com meu GitHub</button>
         <button *ngIf="canSync" class="btn-secondary" [disabled]="busy || board.githubReauthRequired" (click)="sync()">Sincronizar agora</button>
         <button *ngIf="canManage" class="btn-danger" [disabled]="busy" (click)="unlink()">Desvincular</button>
+        </div>
       </ng-container>
       <ng-template #noRepository><p>Este board funciona como Kanban sem repositório.</p>
         <ng-container *ngIf="canManage">
@@ -38,17 +40,19 @@
         </ng-container>
       </ng-template>
     </section>
-    <section class="card" *ngIf="board.githubRepoId && canManage"><h2>Automações deste board</h2>
-      <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()"><fieldset [disabled]="busy">
+    <section class="card automation-settings" *ngIf="board.githubRepoId"><h2 class="card-heading">Automações deste board</h2>
+      <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()"><fieldset [disabled]="busy || !canManage">
         <label class="check"><input type="checkbox" formControlName="moveOnCommit"> Mover ao receber commit</label>
         <label class="check"><input type="checkbox" formControlName="moveOnPrOpen"> Mover ao abrir PR</label>
         <label class="check"><input type="checkbox" formControlName="moveOnPrMerge"> Mover ao integrar PR</label>
         <label class="check"><input type="checkbox" formControlName="importIssues"> Importar novas issues</label>
         <label class="check"><input type="checkbox" formControlName="closeIssueOnDone"> Fechar ou reabrir issue conforme a tarefa</label>
-        <label for="pattern">Padrão de nome da branch</label><input id="pattern" formControlName="branchPattern"><p>Use {{ '{id}' }} para o número e {{ '{title}' }} para o título.</p>
+        <label class="check"><input type="checkbox" formControlName="createIssueOnBacklog"> Criar issue ao criar tarefa no Backlog</label>
+        <p class="settings-hint">Novas tarefas criadas no Backlog geram issues no repositório vinculado.</p>
+        <label for="pattern">Padrão de nome da branch</label><input id="pattern" formControlName="branchPattern"><p class="settings-hint">Use {{ '{id}' }} para o número e {{ '{title}' }} para o título.</p>
         <label for="settings-base">Branch base</label><input id="settings-base" formControlName="defaultBaseBranch">
         <label for="settings-watched">Branches monitoradas</label><input id="settings-watched" formControlName="watchedBranches">
-        <button class="btn-primary" [disabled]="settingsForm.invalid">Salvar automações</button>
+        <button *ngIf="canManage" class="btn-primary" [disabled]="settingsForm.invalid">Salvar automações</button>
       </fieldset></form>
     </section>
     <section class="card" *ngIf="board.githubRepoId && canManage"><h2>Importar colaboradores</h2><p>Os colaboradores deste repositório serão membros do projeto inteiro.</p>

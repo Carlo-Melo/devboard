@@ -20,20 +20,28 @@
           </div>
         </div>
         <div class="detail-actions" *ngIf="!task.archived">
-          <button class="btn-secondary" *ngIf="!isEditing" (click)="startEdit()">Editar</button>
-          <button class="btn-danger" [disabled]="isArchiving" (click)="archive()">Arquivar</button>
+          <button class="btn-danger" *ngIf="canEdit" [disabled]="isArchiving" (click)="archive()">Arquivar</button>
         </div>
       </div>
 
       <div class="detail-grid">
         <div class="detail-main">
 
-          <div class="card" *ngIf="!isEditing"><h2 class="card-heading">Sobre esta tarefa</h2>
+          <div class="card"><h2 class="card-heading">Issue GitHub</h2>
+            <p>{{ issueStatus(task.githubIssueCreationStatus) }}</p>
+            <p *ngIf="task.githubIssueCreationStatus === 'RECONCILIATION_REQUIRED' && task.githubIssueCreationRepository">Repositório de origem: {{ task.githubIssueCreationRepository }}</p>
+            <a *ngIf="task.githubIssueUrl" [href]="task.githubIssueUrl" target="_blank" rel="noopener noreferrer">Issue #{{ task.githubIssueNumber }}</a>
+            <p *ngIf="task.githubIssueState">Estado da issue: {{ task.githubIssueState === 'OPEN' ? 'Aberta' : 'Fechada' }}</p>
+            <button *ngIf="canRetryIssue" class="btn-secondary" (click)="retryIssue()">Tentar novamente</button>
+            <button class="btn-secondary" (click)="load()">Atualizar estado</button>
+          </div>
+
+          <div class="card" *ngIf="!canEdit"><h2 class="card-heading">Sobre esta tarefa</h2>
             <p class="task-description" *ngIf="task.description">{{ task.description }}</p>
             <p class="task-description task-description-empty" *ngIf="!task.description">Adicione uma descrição para dar mais contexto ao trabalho.</p>
           </div>
 
-          <div class="card task-edit-form" *ngIf="isEditing">
+          <div class="card task-edit-form" *ngIf="canEdit">
             <div class="field">
               <label for="title">Título</label>
               <input id="title" type="text" [(ngModel)]="editForm.title" />
@@ -84,26 +92,26 @@
               <label for="assignee">Responsável</label>
               <select id="assignee" [(ngModel)]="editForm.assigneeId">
                 <option [ngValue]="null">Sem responsável</option>
-                <option *ngFor="let member of projectMembers" [ngValue]="member.user.id">{{ member.user.username }}</option>
+                <option *ngFor="let user of projectUsers" [ngValue]="user.id">{{ user.username }}</option>
               </select>
             </div>
 
-            <div class="field" *ngIf="projectMembers.length">
-              <label>Co-responsáveis</label>
-              <div class="checkbox-list">
-                <label class="checkbox-item" *ngFor="let member of projectMembers">
+            <div class="field" *ngIf="projectUsers.length">
+              <span id="collaborators-label">Co-responsáveis</span>
+              <div class="checkbox-list" role="group" aria-labelledby="collaborators-label">
+                <label class="checkbox-item" *ngFor="let user of projectUsers">
                   <input
                     type="checkbox"
-                    [checked]="editForm.collaboratorIds.includes(member.user.id)"
-                    (change)="toggleCollaborator(member.user.id)" />
-                  {{ member.user.username }}
+                    [checked]="editForm.collaboratorIds.includes(user.id)"
+                    (change)="toggleCollaborator(user.id)" />
+                  {{ user.username }}
                 </label>
               </div>
             </div>
 
             <div class="form-actions">
               <button class="btn-primary" [disabled]="isSaving" (click)="saveEdit()">Salvar</button>
-              <button class="btn-ghost" [disabled]="isSaving" (click)="cancelEdit()">Cancelar</button>
+              <button class="btn-ghost" [disabled]="isSaving" (click)="resetEditForm()">Desfazer alterações</button>
             </div>
           </div>
 
@@ -183,6 +191,11 @@
             <h2 class="card-heading">Atividade</h2>
             <div class="activity-item" *ngFor="let activity of task.activities">
               <p>{{ activityDescription(activity) }}</p>
+              <div *ngIf="commitDetails(activity) as commit">
+                <p>{{ commit.hash }} — {{ commit.message }}</p>
+                <p>Autor: {{ commit.author }}</p>
+                <a *ngIf="commit.url" [href]="commit.url" target="_blank" rel="noopener noreferrer">Ver commit no GitHub</a>
+              </div>
               <span class="activity-date">{{ activity.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
             </div>
             <div class="empty-state" *ngIf="task.activities.length === 0">Sem atividade registrada ainda.</div>

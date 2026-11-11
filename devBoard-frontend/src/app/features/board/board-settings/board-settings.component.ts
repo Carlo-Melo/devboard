@@ -25,7 +25,7 @@ export class BoardSettingsComponent implements OnInit {
   readonly details = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(100)]], description: [''], defaultBoard: [false] });
   readonly linkForm = this.fb.group({ repositoryId: [null as number | null, Validators.required], defaultBaseBranch: [''], watchedBranches: [''] });
   readonly searchForm = this.fb.nonNullable.group({ search: [''] });
-  readonly settingsForm = this.fb.nonNullable.group({ moveOnCommit: [true], moveOnPrOpen: [true], moveOnPrMerge: [true], importIssues: [true], closeIssueOnDone: [true], branchPattern: ['feature/task-{id}-{title}', Validators.required], defaultBaseBranch: ['main', Validators.required], watchedBranches: [''] });
+  readonly settingsForm = this.fb.nonNullable.group({ moveOnCommit: [true], moveOnPrOpen: [true], moveOnPrMerge: [true], importIssues: [true], closeIssueOnDone: [true], createIssueOnBacklog: [false], branchPattern: ['feature/task-{id}-{title}', Validators.required], defaultBaseBranch: ['main', Validators.required], watchedBranches: [''] });
   readonly membersForm = this.fb.nonNullable.group({ role: ['DEVELOPER' as ProjectRole], logins: [''] });
   constructor(private fb: FormBuilder, private boards: BoardService, private github: GithubService, private members: MemberService, private projects: ProjectService, private route: ActivatedRoute, private router: Router) {}
   get canManage() { return this.role === 'ADMIN'; }

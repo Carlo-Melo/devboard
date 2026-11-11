@@ -5,8 +5,10 @@ import { FormsModule } from '@angular/forms';
 import { TaskService } from '../../../core/services/task.service';
 import { ProjectService } from '../../../core/services/project.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { GithubService } from '../../../core/services/github.service';
 import { ActivityResponse, CommentResponse, TaskPriority, TaskResponse, TaskType } from '../../../core/models/task.models';
-import { ProjectMemberResponse } from '../../../core/models/project.models';
+import { ProjectRole } from '../../../core/models/project.models';
+import { UserResponse } from '../../../core/models/auth.models';
 import { ApiError } from '../../../core/models/api-error.model';
 import { PRIORITY_LABELS, PRIORITY_PILL_CLASSES, TYPE_LABELS } from '../../../shared/constants/task-labels';
 
@@ -34,10 +36,10 @@ export class TaskDetailComponent implements OnInit {
   isLoading = true;
   errorMessage: string | null = null;
 
-  projectMembers: ProjectMemberResponse[] = [];
+  projectUsers: UserResponse[] = [];
   currentUserId: number | null = null;
+  currentRole: ProjectRole = 'VIEWER';
 
-  isEditing = false;
   isSaving = false;
   editForm: TaskEditForm = this.emptyForm();
 
@@ -55,6 +57,7 @@ export class TaskDetailComponent implements OnInit {
     private taskService: TaskService,
     private projectService: ProjectService,
     private authService: AuthService,
+    private github: GithubService,
     private route: ActivatedRoute,
     private router: Router
   ) {}
@@ -76,9 +79,14 @@ export class TaskDetailComponent implements OnInit {
     this.taskService.getById(this.taskId).subscribe({
       next: (task) => {
         this.task = task;
+        this.resetEditForm();
         this.isLoading = false;
         this.projectService.getById(task.projectId).subscribe({
-          next: (project) => (this.projectMembers = project.members),
+          next: (project) => {
+            this.projectUsers = [project.owner, ...project.members.map(member => member.user)]
+              .filter((user, index, users) => !!user && users.findIndex(candidate => candidate?.id === user.id) === index);
+            this.currentRole = project.currentUserRole;
+          },
           error: () => undefined
         });
       },
@@ -91,7 +99,36 @@ export class TaskDetailComponent implements OnInit {
     });
   }
 
-  startEdit(): void {
+  get canRetryIssue(): boolean {
+    return !!this.task && this.task.githubIssueCreationStatus === 'FAILED' &&
+      (this.currentRole === 'ADMIN' || (this.currentRole === 'DEVELOPER' &&
+        (this.task.creator.id === this.currentUserId || this.task.assignee?.id === this.currentUserId)));
+  }
+
+  get canEdit(): boolean {
+    return !!this.task && !this.task.archived && (this.currentRole === 'ADMIN' ||
+      (this.currentRole === 'DEVELOPER' && (this.task.creator.id === this.currentUserId ||
+        this.task.assignee?.id === this.currentUserId)));
+  }
+
+  retryIssue(): void {
+    if (!this.task || !this.canRetryIssue) return;
+    this.github.createIssue(this.task.id).subscribe({ next: () => this.load(), error: (err: ApiError) => this.errorMessage = err.message });
+  }
+
+  issueStatus(status: TaskResponse['githubIssueCreationStatus']): string {
+    switch (status) {
+      case 'PENDING': return 'Pendente';
+      case 'IN_PROGRESS': return 'Em andamento';
+      case 'LINKED': return 'Vinculada';
+      case 'FAILED': return 'Falhou. A tarefa continua salva no devBoard.';
+      case 'CANCELLED': return 'A criação da issue foi cancelada ou não pôde ser iniciada porque a integração estava indisponível. A tarefa continua salva no devBoard.';
+      case 'RECONCILIATION_REQUIRED': return 'Conciliação necessária. Verifique o repositório; não crie outra issue para esta tarefa.';
+      default: return 'Não solicitada';
+    }
+  }
+
+  resetEditForm(): void {
     if (!this.task) {
       return;
     }
@@ -105,11 +142,6 @@ export class TaskDetailComponent implements OnInit {
       dueDate: this.task.dueDate ?? '',
       estimate: this.task.estimate ?? null
     };
-    this.isEditing = true;
-  }
-
-  cancelEdit(): void {
-    this.isEditing = false;
   }
 
   toggleCollaborator(userId: number): void {
@@ -122,7 +154,7 @@ export class TaskDetailComponent implements OnInit {
   }
 
   saveEdit(): void {
-    if (!this.task || this.editForm.title.trim().length < 3) {
+    if (!this.task || !this.canEdit || this.isSaving || this.editForm.title.trim().length < 3) {
       return;
     }
 
@@ -140,7 +172,7 @@ export class TaskDetailComponent implements OnInit {
       next: (task) => {
         this.task = task;
         this.isSaving = false;
-        this.isEditing = false;
+        this.resetEditForm();
       },
       error: (err: ApiError) => {
         this.isSaving = false;
@@ -230,6 +262,20 @@ export class TaskDetailComponent implements OnInit {
       },
       error: (err: ApiError) => (this.errorMessage = err.message)
     });
+  }
+
+  commitDetails(activity: ActivityResponse): { hash: string; message: string; author: string; url: string | null } | null {
+    if (activity.type !== 'COMMIT_RECEIVED' || !activity.metadata) return null;
+    try {
+      const data = JSON.parse(activity.metadata);
+      if (typeof data.hash !== 'string' || typeof data.message !== 'string' || typeof data.author !== 'string') return null;
+      let url: string | null = null;
+      try {
+        const parsed = new URL(data.url);
+        if (parsed.protocol === 'https:' && parsed.hostname === 'github.com') url = parsed.href;
+      } catch { /* Metadados antigos podem não ter link. */ }
+      return { hash: data.hash.slice(0, 7), message: data.message, author: data.author, url };
+    } catch { return null; }
   }
 
   activityDescription(activity: ActivityResponse): string {

@@ -14,6 +14,9 @@
           <p>{{ project.description || 'Sem descrição' }}</p>
         </div>
         <div class="detail-actions">
+          <button type="button" class="btn-primary create-board-trigger" *ngIf="canEdit" (click)="openCreateBoardDialog()">
+            <span aria-hidden="true">+</span> Criar board
+          </button>
           <a [routerLink]="['/projects', project.id, 'edit']" class="btn-secondary" *ngIf="canEdit">Editar</a>
           <button type="button" class="btn-danger" *ngIf="isOwner" [disabled]="isArchiving" (click)="archive()">
             {{ isArchiving ? 'Arquivando...' : 'Arquivar' }}
@@ -32,6 +35,7 @@
                 <span>{{ board.name }}</span><span class="pill pill-muted" *ngIf="board.githubLinked">GitHub</span>
                 <span class="pill pill-muted" *ngIf="board.defaultBoard">Padrão</span>
               </a>
+              <button class="btn-secondary board-edit" type="button" *ngIf="canEdit" [disabled]="loadingEditBoardId !== null || boardBusyId !== null" [attr.aria-label]="'Editar board ' + board.name" (click)="openEditBoardDialog(board)">{{ loadingEditBoardId === board.id ? 'Carregando…' : 'Editar board' }}</button>
               <button class="btn-secondary board-github" type="button" *ngIf="canEdit && !board.githubLinked" [disabled]="repositoryLoading || repositoryLinking || boardBusyId !== null" [attr.aria-expanded]="linkBoardId === board.id" [attr.aria-label]="'Vincular repositório ao quadro ' + board.name" (click)="openRepositoryLink(board)">Vincular repositório</button>
               <a class="btn-secondary" *ngIf="canEdit && board.githubLinked" [routerLink]="['/boards', board.id, 'settings']">Configurar GitHub</a>
               <button class="btn-secondary board-archive" type="button" *ngIf="canArchiveBoard(board)" [disabled]="boardBusyId !== null || linkBoardId === board.id" [attr.aria-label]="'Arquivar board ' + board.name" (click)="archiveBoard(board)">{{ boardBusyId === board.id ? 'Arquivando…' : 'Arquivar board' }}</button>
@@ -80,38 +84,6 @@
               <button class="btn-secondary" type="button" [disabled]="archivedLoading || archivedPage === 0" (click)="loadArchivedBoards(archivedPage - 1)">Anterior</button><span aria-live="polite">{{ archivedPage + 1 }} / {{ archivedPages }}</span><button class="btn-secondary" type="button" [disabled]="archivedLoading || archivedPage + 1 >= archivedPages" (click)="loadArchivedBoards(archivedPage + 1)">Próxima</button>
             </nav>
           </section>
-          <form class="board-create-form" *ngIf="canEdit" [formGroup]="boardForm" (ngSubmit)="createBoard()" novalidate>
-            <div class="field-row">
-              <div class="field">
-                <label for="board-name">Novo board</label>
-                <input
-                  id="board-name"
-                  type="text"
-                  formControlName="name"
-                  placeholder="Frontend, Backend, Planejamento…"
-                  autocomplete="off"
-                  maxlength="100"
-                  required
-                  [attr.aria-invalid]="boardForm.controls.name.touched && boardForm.controls.name.invalid"
-                  [attr.aria-describedby]="boardForm.controls.name.touched && boardForm.controls.name.invalid ? 'board-name-error' : 'board-name-hint'"
-                >
-                <p id="board-name-hint" class="field-hint" *ngIf="!boardForm.controls.name.touched || boardForm.controls.name.valid">De 3 a 100 caracteres.</p>
-                <p id="board-name-error" class="field-error" *ngIf="boardForm.controls.name.touched && boardForm.controls.name.invalid">Informe um nome de 3 a 100 caracteres.</p>
-              </div>
-              <div class="field">
-                <label for="board-description">Descrição <span class="field-hint">(opcional)</span></label>
-                <input id="board-description" type="text" formControlName="description" placeholder="Objetivo deste quadro">
-              </div>
-            </div>
-            <div class="form-actions">
-              <button type="submit" class="btn-primary" [disabled]="creatingBoard || boardForm.invalid" [attr.aria-busy]="creatingBoard">
-                <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-                {{ creatingBoard ? 'Criando…' : 'Criar board' }}
-              </button>
-            </div>
-          </form>
         </div>
 
         <div class="card">
@@ -144,6 +116,37 @@
             <span class="pill pill-muted">{{ member.role }}</span>
           </div>
         </div>
+      </div>
+      <div class="board-dialog-backdrop" *ngIf="showCreateBoardDialog" (click)="closeCreateBoardDialog()">
+        <section class="board-dialog" role="dialog" aria-modal="true" aria-labelledby="create-board-title" aria-describedby="create-board-description" cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()" (keydown.escape)="closeCreateBoardDialog()">
+          <div class="board-dialog-heading">
+            <div>
+              <p class="eyebrow">{{ editingBoard ? 'EDITAR QUADRO' : 'NOVO QUADRO' }}</p>
+              <h2 id="create-board-title">{{ editingBoard ? 'Editar board' : 'Criar board' }}</h2>
+            </div>
+            <button type="button" class="board-dialog-close" aria-label="Fechar" [disabled]="creatingBoard" (click)="closeCreateBoardDialog()">&times;</button>
+          </div>
+          <p id="create-board-description" class="board-dialog-description">{{ editingBoard ? 'Atualize os dados deste quadro.' : 'Organize o trabalho do projeto em um novo quadro.' }}</p>
+          <p class="alert alert-error" role="alert" *ngIf="createBoardError">{{ createBoardError }}</p>
+          <form class="board-create-form" [formGroup]="boardForm" (ngSubmit)="createBoard()" novalidate>
+            <div class="field">
+              <label for="board-name">Nome do board</label>
+              <input id="board-name" type="text" formControlName="name" placeholder="Frontend, Backend, Planejamento…" autocomplete="off" maxlength="100" required cdkFocusInitial
+                [attr.aria-invalid]="boardForm.controls.name.touched && boardForm.controls.name.invalid"
+                [attr.aria-describedby]="boardForm.controls.name.touched && boardForm.controls.name.invalid ? 'board-name-error' : 'board-name-hint'">
+              <p id="board-name-hint" class="field-hint" *ngIf="!boardForm.controls.name.touched || boardForm.controls.name.valid">De 3 a 100 caracteres.</p>
+              <p id="board-name-error" class="field-error" *ngIf="boardForm.controls.name.touched && boardForm.controls.name.invalid">Informe um nome de 3 a 100 caracteres.</p>
+            </div>
+            <div class="field">
+              <label for="board-description">Descrição <span class="field-hint">(opcional)</span></label>
+              <input id="board-description" type="text" formControlName="description" placeholder="Objetivo deste quadro">
+            </div>
+            <div class="board-dialog-actions">
+              <button type="button" class="btn-secondary" [disabled]="creatingBoard" (click)="closeCreateBoardDialog()">Cancelar</button>
+              <button type="submit" class="btn-primary" [disabled]="creatingBoard || boardForm.invalid" [attr.aria-busy]="creatingBoard">{{ creatingBoard ? (editingBoard ? 'Salvando…' : 'Criando…') : (editingBoard ? 'Salvar alterações' : 'Criar board') }}</button>
+            </div>
+          </form>
+        </section>
       </div>
     </ng-container>
 

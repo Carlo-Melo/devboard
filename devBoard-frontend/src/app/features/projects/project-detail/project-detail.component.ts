@@ -11,11 +11,12 @@ import { ApiError } from '../../../core/models/api-error.model';
 import { GithubRepoResponse } from '../../../core/models/github.models';
 import { GithubService } from '../../../core/services/github.service';
 import { EMPTY, Subject, catchError, map, of, switchMap, timer } from 'rxjs';
+import { A11yModule } from '@angular/cdk/a11y';
 
 @Component({
   selector: 'app-project-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, ReactiveFormsModule],
+  imports: [CommonModule, RouterLink, ReactiveFormsModule, A11yModule],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss'
 })
@@ -48,6 +49,10 @@ export class ProjectDetailComponent implements OnInit {
 
   readonly boardForm = this.fb.nonNullable.group({ name: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(100)]], description: [''] });
   creatingBoard = false;
+  showCreateBoardDialog = false;
+  createBoardError: string | null = null;
+  editingBoard: BoardResponse | null = null;
+  loadingEditBoardId: number | null = null;
   project: ProjectResponse | null = null;
   isLoading = true;
   errorMessage: string | null = null;
@@ -116,12 +121,57 @@ export class ProjectDetailComponent implements OnInit {
     });
   }
 
+  openCreateBoardDialog(): void {
+    if (!this.canEdit || this.creatingBoard) return;
+    this.editingBoard = null;
+    this.boardForm.reset();
+    this.createBoardError = null;
+    this.showCreateBoardDialog = true;
+  }
+
+  openEditBoardDialog(board: BoardSummaryResponse): void {
+    if (!this.canEdit || this.loadingEditBoardId !== null || this.creatingBoard) return;
+    this.loadingEditBoardId = board.id;
+    this.boardError = null;
+    this.boards.getById(board.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: details => {
+        this.loadingEditBoardId = null;
+        this.editingBoard = details;
+        this.boardForm.reset({ name: details.name, description: details.description ?? '' });
+        this.createBoardError = null;
+        this.showCreateBoardDialog = true;
+      },
+      error: (error: ApiError) => { this.loadingEditBoardId = null; this.boardError = error.message; }
+    });
+  }
+
+  closeCreateBoardDialog(): void {
+    if (this.creatingBoard) return;
+    this.showCreateBoardDialog = false;
+  }
+
   createBoard(): void {
-    if (!this.project || this.boardForm.invalid || this.creatingBoard) { this.boardForm.markAllAsTouched(); return; }
+    if (!this.project || !this.canEdit || this.boardForm.invalid || this.creatingBoard) { this.boardForm.markAllAsTouched(); return; }
     this.creatingBoard = true;
+    this.createBoardError = null;
+    if (this.editingBoard) {
+      const boardId = this.editingBoard.id;
+      this.boards.update(boardId, this.boardForm.getRawValue()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: board => {
+          this.creatingBoard = false;
+          const summary = this.project?.boards.find(item => item.id === boardId);
+          if (summary) summary.name = board.name;
+          this.showCreateBoardDialog = false;
+          this.editingBoard = null;
+          this.boardMessage = 'Board atualizado.';
+        },
+        error: (error: ApiError) => { this.creatingBoard = false; this.createBoardError = error.message; }
+      });
+      return;
+    }
     this.boards.create(this.project.id, this.boardForm.getRawValue()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: board => { this.creatingBoard = false; this.router.navigate(['/boards', board.id]); },
-      error: (error: ApiError) => { this.creatingBoard = false; this.errorMessage = error.message; }
+      error: (error: ApiError) => { this.creatingBoard = false; this.createBoardError = error.message; }
     });
   }
 

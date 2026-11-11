@@ -12,7 +12,19 @@
 .board-filters input, .board-filters select, .column-edit-form select, .column-delete-confirm select { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-text-primary); min-height: 44px; padding: 8px 16px; font-size: 12px; }
 .board-filter-search { flex: 1 1 200px; min-width: 0; border-radius: 999px !important; max-width: 400px; }
 .board-filters select { min-width: 160px; }.board-filters input::placeholder { color: var(--color-text-secondary); }
-.board-columns { display: flex; align-items: flex-start; gap: 20px; overflow-x: auto; padding: 4px 4px 24px; min-height: 400px; }
+.board-scroll-area { position: relative; min-width: 0; }
+.board-columns { display: flex; align-items: flex-start; gap: 20px; overflow-x: auto; padding: 4px 4px 24px; min-height: 400px; cursor: grab; scrollbar-width: none; }
+.board-columns::-webkit-scrollbar { display: none; }
+.board-columns.is-panning { cursor: grabbing; user-select: none; }
+.board-scrollbar { position: fixed; left: 260px; right: 0; bottom: 0; z-index: 25; height: 14px; overflow-x: auto; overflow-y: hidden; background: var(--color-bg-base); scrollbar-width: thin; scrollbar-color: var(--color-border) var(--color-bg-base); }
+.board-scrollbar[hidden] { display: none; }
+.board-scrollbar > div { height: 1px; }
+.board-scrollbar::-webkit-scrollbar { height: 10px; }
+.board-scrollbar::-webkit-scrollbar-track { background: var(--color-bg-base); }
+.board-scrollbar::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: var(--radius-full); }
+.board-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--color-text-muted); }
+@media (min-width: 768px) and (max-width: 1023px) { .board-scrollbar { left: 88px; } }
+@media (max-width: 767px) { .board-scrollbar { left: 0; } }
 .board-column { flex: 0 0 312px; display: flex; flex-direction: column; background: var(--color-bg-shell); border: 1px solid var(--color-border-subtle); border-radius: 16px; max-height: max(900px, calc(100dvh - 220px)); }
 .board-column-header { display: flex; flex-direction: column; align-items: stretch; padding: 20px 16px 12px; gap: 12px; border-bottom: 1px solid var(--color-border-subtle); }
 .board-column-name { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
