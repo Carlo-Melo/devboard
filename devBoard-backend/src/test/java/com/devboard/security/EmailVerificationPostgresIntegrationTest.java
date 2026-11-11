@@ -202,19 +202,14 @@ class EmailVerificationPostgresIntegrationTest {
         assertThat(jdbc.queryForObject("select github_id from users where id=?", Long.class, id)).isNull();
     }
 
-    @Test void recuperacaoSelecionaOrigemMesmoQuandoAsContasUsamOMesmoEmail() throws Exception {
+    @Test void recuperacaoUsaContaTradicionalMesmoQuandoAsContasUsamOMesmoEmail() throws Exception {
         long githubUserId = jdbc.queryForObject("insert into users(username,email,auth_provider,email_verified) values(?,?, 'GITHUB', true) returning id",
                 Long.class, "ghreset" + id, email);
         mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("email", email, "accountType", "GITHUB"))))
                 .andExpect(status().isOk());
-        assertThat(jdbc.queryForObject("select count(*) from password_reset_tokens where user_id=?", Integer.class, githubUserId)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from password_reset_tokens where user_id=?", Integer.class, id)).isZero();
-        mvc.perform(post("/api/auth/forgot-password").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("email", email))))
-                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("select count(*) from password_reset_tokens where user_id=?", Integer.class, githubUserId)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from password_reset_tokens where user_id=?", Integer.class, id)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from password_reset_tokens where user_id=? and status='PENDING'", Integer.class, githubUserId)).isEqualTo(1);
     }
 
     @Test void cadastroLocalTambemPodeSerCriadoDepoisDaContaGithubComMesmoEmail() throws Exception {

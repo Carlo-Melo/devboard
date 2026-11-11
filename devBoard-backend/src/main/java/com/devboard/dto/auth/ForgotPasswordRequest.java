@@ -13,6 +13,4 @@ public class ForgotPasswordRequest {
 
     private String returnUrl;
 
-    /** Sem seleção explícita, a recuperação se aplica à conta de email e senha. */
-    private com.devboard.entity.enums.AuthProvider accountType;
 }

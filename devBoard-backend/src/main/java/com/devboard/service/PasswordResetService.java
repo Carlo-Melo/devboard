@@ -45,11 +45,6 @@ public class PasswordResetService {
         sendReset(userRepository.findByNormalizedEmail(email), returnUrl);
     }
 
-    @Transactional
-    public void forgotPassword(String email, String returnUrl, com.devboard.entity.enums.AuthProvider provider) {
-        sendReset(userRepository.findByNormalizedEmailAndProvider(email, provider), returnUrl);
-    }
-
     private void sendReset(java.util.Optional<User> account, String returnUrl) {
         account.ifPresent(user -> {
             invalidatePendingTokens(user);
@@ -103,7 +98,8 @@ public class PasswordResetService {
         PasswordResetToken token = tokenRepository.findByTokenHash(HashUtil.sha256Hex(rawToken))
                 .orElseThrow(() -> new InvalidRequestException("Token inválido ou expirado"));
 
-        if (token.getStatus() != PasswordResetTokenStatus.PENDING || token.getExpiresAt().isBefore(LocalDateTime.now())) {
+        if (token.getUser().getAuthProvider() != com.devboard.entity.enums.AuthProvider.TRADITIONAL
+                || token.getStatus() != PasswordResetTokenStatus.PENDING || token.getExpiresAt().isBefore(LocalDateTime.now())) {
             if (token.getStatus() == PasswordResetTokenStatus.PENDING) {
                 token.setStatus(PasswordResetTokenStatus.EXPIRED);
             }
@@ -117,6 +113,9 @@ public class PasswordResetService {
         PasswordResetToken token = tokenRepository.findByTokenHash(HashUtil.sha256Hex(rawToken))
                 .orElseThrow(() -> new InvalidRequestException("Token inválido ou expirado"));
 
+        if (token.getUser().getAuthProvider() != com.devboard.entity.enums.AuthProvider.TRADITIONAL) {
+            throw new InvalidRequestException("Token inválido ou expirado");
+        }
         if (token.getStatus() == PasswordResetTokenStatus.USED) {
             throw new ConflictException("Token já utilizado");
         }

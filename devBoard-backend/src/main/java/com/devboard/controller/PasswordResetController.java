@@ -22,14 +22,10 @@ public class PasswordResetController {
 
     private final PasswordResetService passwordResetService;
 
-    @RateLimit(key = "#request.email", limit = 3, window = 3600)
+    @RateLimit(key = "#request.email", limit = 10, window = 300)
     @PostMapping("/forgot-password")
     public MessageResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
-        if (request.getAccountType() == com.devboard.entity.enums.AuthProvider.GITHUB) {
-            passwordResetService.forgotPassword(request.getEmail(), request.getReturnUrl(), request.getAccountType());
-        } else {
-            passwordResetService.forgotPassword(request.getEmail(), request.getReturnUrl());
-        }
+        passwordResetService.forgotPassword(request.getEmail(), request.getReturnUrl());
         return new MessageResponse(true, "Se o email existir em nossa base, você receberá as instruções de recuperação.");
     }
 

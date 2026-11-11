@@ -87,18 +87,17 @@ class PasswordResetServiceTest {
     }
 
     @Test
-    void forgotPassword_deveCriarToken_quandoContaGithubSemSenha() {
+    void validateResetToken_deveRecusarTokenAntigoDeContaGithub() {
         User user = new User();
         user.setId(2L);
         user.setEmail("gh@example.com");
         user.setAuthProvider(AuthProvider.GITHUB);
         user.setPassword(null);
-        when(userRepository.findByNormalizedEmailAndProvider("gh@example.com", AuthProvider.GITHUB)).thenReturn(Optional.of(user));
-
-        passwordResetService.forgotPassword("gh@example.com", null, AuthProvider.GITHUB);
-
-        verify(tokenRepository).save(any());
-        verify(emailService).sendPasswordResetEmail(any(), anyString(), org.mockito.ArgumentMatchers.isNull());
+        PasswordResetToken token = pendingToken(LocalDateTime.now().plusHours(1));
+        token.setUser(user);
+        when(tokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+        assertThatThrownBy(() -> passwordResetService.validateResetToken("raw-token"))
+                .isInstanceOf(InvalidRequestException.class);
     }
 
     @Test
@@ -200,6 +199,7 @@ class PasswordResetServiceTest {
         token.setId(1L);
         token.setTokenHash("hash");
         token.setStatus(PasswordResetTokenStatus.PENDING);
+        token.setUser(traditionalUser());
         token.setExpiresAt(expiresAt);
         return token;
     }
