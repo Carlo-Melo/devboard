@@ -8,15 +8,15 @@ commit + push → GitHub → GitHub CLI → backend local → tarefa atualizada
 
 ## Testar o Kanban localmente antes de usar GitHub
 
-Com Docker Desktop, Java, Maven e Node/npm disponíveis, é possível testar cadastro, verificação de email e o quadro em um ambiente separado. O script abaixo usa PostgreSQL em `localhost:55432` e captura os emails no Mailpit; não altera o `.env` nem o banco configurado nele. Os containers mantêm seus dados entre reinícios: não os remova se quiser preservá-los. A senha gerada para esse banco fica em `%TEMP%\devboard-local-validation\db-password`; não a compartilhe nem apague enquanto precisar dos dados.
+Com Docker Desktop, Java, Maven e Node/npm disponíveis, é possível testar cadastro, verificação de email e o quadro em um ambiente separado. O script abaixo usa PostgreSQL em `localhost:55432` e envia emails pelo SMTP configurado no ambiente ou no `.env`; não altera o `.env` nem o banco configurado nele. O container mantém seus dados entre reinícios: não o remova se quiser preservá-los. A senha gerada para esse banco fica em `%TEMP%\devboard-local-validation\db-password`; não a compartilhe nem apague enquanto precisar dos dados.
 
-Primeiro execute `powershell -ExecutionPolicy Bypass -File .\scripts\github-local.ps1 -Action setup` para preparar o `.env` caso necessário. Configure nele JWT e chave de criptografia válidos. Depois, em um terminal na raiz:
+Primeiro execute `powershell -ExecutionPolicy Bypass -File .\scripts\github-local.ps1 -Action setup` para preparar o `.env` caso necessário. Configure nele JWT, chave de criptografia e credenciais SMTP válidos (`MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD` e, opcionalmente, `MAIL_FROM`). Depois, em um terminal na raiz:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\local-isolado.ps1
 ```
 
-Em outro terminal, execute `npm start` em `devBoard-frontend`. Acesse `http://localhost:4200` e cadastre uma conta. O código de verificação chega em `http://localhost:8025`, sem envio externo; use-o para confirmar o cadastro e entrar. Crie um projeto e experimente tarefas, comentários e movimentações. O banco e os emails são exclusivos desse ambiente, separados dos dados anteriores.
+Em outro terminal, execute `npm start` em `devBoard-frontend`. Acesse `http://localhost:4200` e cadastre uma conta. O código de verificação é enviado ao endereço informado; use-o para confirmar o cadastro e entrar. Crie um projeto e experimente tarefas, comentários e movimentações. O banco é exclusivo desse ambiente, separado dos dados anteriores.
 
 Esse teste não valida OAuth nem eventos reais do GitHub. Para isso, configure credenciais OAuth válidas e, quando houver um repositório de teste autorizado, siga as etapas abaixo. O script isolado desativa o registro automático e a limpeza de hooks enquanto o backend estiver rodando; não use esse modo para operar hooks de um ambiente real.
 
@@ -38,9 +38,15 @@ O comando `setup` preserva o `.env` existente, acrescentando um segredo aleatór
 
 Os comandos `backend` e `forward` carregam o mesmo `.env`. Variáveis já preenchidas no terminal têm precedência: caso tenha definido `GITHUB_WEBHOOK_SECRET` manualmente, use o mesmo valor nos dois terminais ou remova essa variável dos dois para usar o arquivo.
 
+### OAuth e portas alternativas
+
+Em GitHub Settings → Developer settings → OAuth Apps, crie ou use um OAuth App autorizado. Configure a Homepage URL como `http://localhost:4200` e a Authorization callback URL como `http://localhost:8080/api/auth/github/callback`. Preencha `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e a mesma callback em `GITHUB_OAUTH_CALLBACK_URL` no `.env` local não versionado. Não cole segredos no terminal nem os compartilhe. Credenciais preenchidas não garantem autorização; conclua o OAuth e, para conta local, confirme a conexão na mesma sessão do navegador.
+
+Se uma porta estiver ocupada, escolha outra sem encerrar processos de terceiros. Para API em 8081 e frontend em 4201, registre `http://localhost:8081/api/auth/github/callback` no OAuth App e em `GITHUB_OAUTH_CALLBACK_URL`, configure `APP_BASE_URL=http://localhost:4201` e `CORS_ALLOWED_ORIGINS=http://localhost:4201`. Ajuste temporariamente `apiUrl` em `devBoard-frontend/src/environments/environment.ts` para `http://localhost:8081/api` e inicie com `npm start -- --port 4201`. Use `-BackendPort 8081` nas ações `backend` e `forward`. Restaure a configuração do frontend depois e não versione mudanças locais de porta. Confira também `DB_URL` e a URL dos emails; verifique `/api/health` na porta escolhida e a inicialização sem erro de banco.
+
 ## 2. Iniciar backend e frontend
 
-Encerre a instância antiga do backend, se ela estiver usando a porta 8080. No primeiro terminal, a partir da raiz do projeto:
+Se a porta 8080 estiver ocupada, use outra ou encerre apenas uma instância que você controla. No primeiro terminal, a partir da raiz do projeto:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\github-local.ps1 -Action backend
@@ -141,3 +147,9 @@ Encerre o encaminhamento com **Ctrl+C**. Ao desvincular ou suspender o quadro, o
 Fora do script local, `GITHUB_WEBHOOK_AUTO_REGISTER` é `true` por padrão: a aplicação volta a cadastrar o webhook no vínculo/reativação. Configure uma URL pública e o segredo para esse modo. O CLI é destinado a teste e desenvolvimento.
 
 Referências: [encaminhamento oficial com GitHub CLI](https://docs.github.com/en/webhooks/testing-and-troubleshooting-webhooks/using-the-github-cli-to-forward-webhooks-for-testing) e [opção `--secret` da extensão](https://github.com/cli/gh-webhook/blob/main/webhook/forward.go).
+
+## Registrar a validação real
+
+Anote data, versão, repositório autorizado, portas, ID da tarefa, identificador da entrega e resultado, sem segredos ou payloads. Confira hash, mensagem, autor e link, e que outros boards não foram alterados. Faça um segundo push e verifique que não há movimento indevido; teste reentrega com o mesmo ID e assinatura inválida em ambiente controlado. `202` confirma apenas o aceite: consulte histórico e logs para verificar o processamento. Se o encaminhamento esteve indisponível, confira as entregas no GitHub e reenvie quando possível ou faça outro push; o GitHub não garante reentrega automática de falhas.
+
+Se OAuth falhar, confira a callback registrada, portas e autorização da conta, sem compartilhar code ou secret. Se a extensão estiver ausente, confira `gh extension list` e autenticação. Em `Hook already exists`, identifique o encaminhamento existente e não remova hooks de terceiros. Com `202` sem resultado, confira também projeto e board ativos e integração não suspensa. Não publique tokens nem payloads dos logs.

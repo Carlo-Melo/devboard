@@ -51,6 +51,8 @@ Ao desvincular o repositório, excluir ou arquivar o board ou arquivar o projeto
 
 **Teste local com GitHub CLI:** `GITHUB_WEBHOOK_AUTO_REGISTER=false` desativa o cadastro automático do hook, mantendo a sincronização inicial e todas as automações. O CLI encaminha os eventos assinados para `localhost`, com o mesmo `GITHUB_WEBHOOK_SECRET` do backend. Hooks temporários do CLI não são registrados como propriedade do devBoard nem removidos por ele. Hooks anteriores que tenham ID registrado pela aplicação continuam sujeitos à limpeza normal. O valor padrão é `true`. Essa opção serve para desenvolvimento; veja [teste-github-local.md](teste-github-local.md).
 
+Os requisitos e critérios para validar o fluxo real de commits em localhost estão em [spec-github-local-commit.md](spec-github-local-commit.md). Esse fluxo usa um repositório e a API reais do GitHub.
+
 ### 3.2 Endpoint de recebimento — `POST /webhook/github`
 
 Endpoint público (não exige JWT), protegido pela assinatura do GitHub.
@@ -61,7 +63,7 @@ Endpoint público (não exige JWT), protegido pela assinatura do GitHub.
 3. Registra a entrega para garantir idempotência e enfileira o evento para processamento assíncrono.
 4. Responde 202 imediatamente.
 
-**Regra fundamental**: o endpoint nunca processa de forma síncrona e nunca devolve erro por falha de processamento. O GitHub interpreta respostas de erro como falha de entrega e passa a reenviar ou desativar o webhook.
+**Regra fundamental**: o endpoint nunca processa de forma síncrona e nunca devolve erro por falha de processamento posterior ao aceite. Respostas de erro indicam falha de entrega; o GitHub não garante reentrega automática, portanto entregas falhas precisam de diagnóstico e eventual reentrega.
 
 ### 3.3 Idempotência
 

@@ -62,6 +62,7 @@ claude.md/agents.md
 | 7 | `spec-labels-search.md` | labels, busca, filtros combinados |
 | 8 | `spec-notifications.md` | notificações e histórico de atividades |
 | 9 | [`spec-github-issue-automatica.md`](spec-github-issue-automatica.md) | criação assíncrona e opcional de issue ao criar tarefa no Backlog |
+| 10 | [`spec-github-local-commit.md`](spec-github-local-commit.md) | teste local com eventos reais do GitHub e movimentação de tarefas por push |
 
 ---
 
