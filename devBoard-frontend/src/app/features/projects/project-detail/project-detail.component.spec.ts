@@ -34,7 +34,7 @@ describe('ProjectDetailComponent', () => {
 
   beforeEach(async () => {
     projectServiceSpy = jasmine.createSpyObj('ProjectService', ['getById', 'archive']);
-    boardServiceSpy = jasmine.createSpyObj('BoardService', ['create', 'archive', 'restore', 'listArchived']);
+    boardServiceSpy = jasmine.createSpyObj('BoardService', ['create', 'getById', 'update', 'archive', 'restore', 'listArchived']);
     githubServiceSpy = jasmine.createSpyObj('GithubService', ['availableRepositories', 'link']);
 
     await TestBed.configureTestingModule({
@@ -62,6 +62,32 @@ describe('ProjectDetailComponent', () => {
 
     expect(fixture.componentInstance.project?.name).toBe('Projeto X');
     expect(fixture.componentInstance.isLoading).toBeFalse();
+  });
+
+  it('opens the board editor with current details and saves without leaving the project', () => {
+    projectServiceSpy.getById.and.returnValue(of(projectResponse()));
+    const board = { id: 1, name: 'Main Board', description: 'Descrição existente', defaultBoard: true } as any;
+    boardServiceSpy.getById.and.returnValue(of(board));
+    boardServiceSpy.update.and.returnValue(of({ ...board, name: 'Novo nome' }));
+    const fixture = createComponent();
+    fixture.nativeElement.querySelector('.board-edit').click(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"] h2').textContent).toContain('Editar board');
+    expect(fixture.componentInstance.boardForm.getRawValue()).toEqual({ name: 'Main Board', description: 'Descrição existente' });
+    fixture.componentInstance.boardForm.controls.name.setValue('Novo nome');
+    fixture.nativeElement.querySelector('.board-create-form').dispatchEvent(new Event('submit')); fixture.detectChanges();
+    expect(boardServiceSpy.update).toHaveBeenCalledOnceWith(1, { name: 'Novo nome', description: 'Descrição existente' });
+    expect(fixture.componentInstance.project?.boards[0].name).toBe('Novo nome');
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('keeps the editor open when saving fails', () => {
+    projectServiceSpy.getById.and.returnValue(of(projectResponse()));
+    boardServiceSpy.getById.and.returnValue(of({ id: 1, name: 'Main Board', description: '' } as any));
+    boardServiceSpy.update.and.returnValue(throwError(() => ({ status: 409, message: 'Nome já utilizado' })));
+    const fixture = createComponent();
+    fixture.nativeElement.querySelector('.board-edit').click(); fixture.detectChanges();
+    fixture.nativeElement.querySelector('.board-create-form').dispatchEvent(new Event('submit')); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"] [role="alert"]').textContent).toContain('Nome já utilizado');
   });
 
   it('should show a not-found message on 404', () => {
@@ -98,6 +124,41 @@ describe('ProjectDetailComponent', () => {
     expect(manageLink).not.toBeNull();
     expect(manageLink.classList).toContain('btn-secondary');
     expect(manageLink.textContent).toContain('Gerenciar membros');
+  });
+
+  it('opens the board form in a dialog and closes it with Escape', () => {
+    projectServiceSpy.getById.and.returnValue(of(projectResponse()));
+    const fixture = createComponent();
+    expect(fixture.nativeElement.querySelector('.card .board-create-form')).toBeNull();
+    fixture.nativeElement.querySelector('.detail-actions .create-board-trigger').click(); fixture.detectChanges();
+    const dialog: HTMLElement = fixture.nativeElement.querySelector('[role="dialog"]');
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.querySelector('#board-name')).not.toBeNull();
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('creates a board from the dialog and navigates to it', () => {
+    projectServiceSpy.getById.and.returnValue(of(projectResponse()));
+    boardServiceSpy.create.and.returnValue(of({ id: 12 } as any));
+    const navigate = spyOn(TestBed.inject(Router), 'navigate');
+    const fixture = createComponent();
+    fixture.nativeElement.querySelector('.create-board-trigger').click(); fixture.detectChanges();
+    fixture.componentInstance.boardForm.setValue({ name: 'Backend', description: 'API' });
+    fixture.nativeElement.querySelector('.board-create-form').dispatchEvent(new Event('submit')); fixture.detectChanges();
+    expect(boardServiceSpy.create).toHaveBeenCalledOnceWith(1, { name: 'Backend', description: 'API' });
+    expect(navigate).toHaveBeenCalledWith(['/boards', 12]);
+  });
+
+  it('keeps the dialog and entered data when board creation fails', () => {
+    projectServiceSpy.getById.and.returnValue(of(projectResponse()));
+    boardServiceSpy.create.and.returnValue(throwError(() => ({ status: 409, message: 'Nome já utilizado' })));
+    const fixture = createComponent();
+    fixture.nativeElement.querySelector('.create-board-trigger').click(); fixture.detectChanges();
+    fixture.componentInstance.boardForm.setValue({ name: 'Backend', description: '' });
+    fixture.nativeElement.querySelector('.board-create-form').dispatchEvent(new Event('submit')); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"] [role="alert"]').textContent).toContain('Nome já utilizado');
+    expect(fixture.componentInstance.boardForm.controls.name.value).toBe('Backend');
   });
 
   it('should archive and navigate to the project list when confirmed', () => {
@@ -147,6 +208,7 @@ describe('ProjectDetailComponent', () => {
     expect(fixture.nativeElement.querySelector('.board-archive')).toBeNull();
     expect(fixture.nativeElement.querySelector('.archived-toggle')).toBeNull();
     expect(fixture.nativeElement.querySelector('.board-github')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.create-board-trigger')).toBeNull();
     fixture.componentInstance.archiveBoard(backend); fixture.componentInstance.toggleArchivedBoards();
     expect(boardServiceSpy.archive).not.toHaveBeenCalled(); expect(boardServiceSpy.listArchived).not.toHaveBeenCalled();
   });

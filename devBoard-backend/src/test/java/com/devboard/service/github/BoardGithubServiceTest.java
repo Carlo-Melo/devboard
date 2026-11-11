@@ -37,6 +37,7 @@ class BoardGithubServiceTest {
         when(client.repository("fake-test-token",30)).thenReturn(new GithubRepositoryClient.RepositoryData(30,"org","repo","org/repo",null,"https://github.com/org/repo","develop",true,false));
         service.link(20L,request,1L);
         assertThat(board.getGithubRepoId()).isEqualTo(30L); assertThat(board.getDefaultBaseBranch()).isEqualTo("develop");
+        assertThat(board.isCreateIssueOnBacklog()).isTrue();
         verify(permissions).requireRole(10L,1L,ProjectRole.ADMIN);
         verify(events).publishEvent(new GithubJobEvent("LINK",20L,30L,1L,null,null,null,1));
     }
@@ -75,6 +76,19 @@ class BoardGithubServiceTest {
     @Test void settings_devePermitirBoardLocal() {
         when(boards.findById(20L)).thenReturn(Optional.of(board));
         service.settings(20L,1L); verify(permissions).requireRole(10L,1L,ProjectRole.VIEWER);
+    }
+    @Test void update_devePreservarAutomacaoQuandoCampoOmitido() {
+        board.setCreateIssueOnBacklog(true);
+        service.update(20L, new GithubSettingsRequest(), 1L);
+        assertThat(board.isCreateIssueOnBacklog()).isTrue();
+        verify(permissions).requireRole(10L, 1L, ProjectRole.ADMIN);
+    }
+    @Test void update_deveAlterarAutomacaoQuandoCampoInformado() {
+        board.setCreateIssueOnBacklog(true);
+        GithubSettingsRequest settings = new GithubSettingsRequest();
+        settings.setCreateIssueOnBacklog(false);
+        service.update(20L, settings, 1L);
+        assertThat(board.isCreateIssueOnBacklog()).isFalse();
     }
     @Test void publicRepositories_deveIncluirSomenteRepositorioPublicoDoProprioUsuarioEConsultarVinculoEmLote() {
         var owned = new GithubRepositoryClient.RepositoryData(31,"joao_dev","devBoard","joao_dev/devBoard",null,"url","main",true,false);

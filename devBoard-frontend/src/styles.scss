@@ -1,7 +1,8 @@
 @import '@angular/cdk/a11y-prebuilt.css';
 
-/* Design tokens — docs/spec-design-system.md, secao 4. Tema unico (escuro); ver secao 10 do spec. */
+/* Design tokens — docs/spec-design-system.md, secao 4. Temas semanticos; ver secao 10 do spec. */
 :root {
+  color-scheme: dark;
   --color-bg-base: #0A0F0D;
   --color-bg-shell: #101613;
   --color-surface: #141B18;
@@ -25,6 +26,7 @@
   --color-text-on-primary: #06120D;
 
   // Decorative light uses only the existing brand and background palette.
+  --liquid-emphasis: 1;
   --liquid-background: var(--color-bg-base);
   --liquid-ambient: var(--color-primary-600);
   --liquid-deep: color-mix(in srgb, var(--color-bg-base) 85%, var(--color-primary-600));
@@ -50,10 +52,48 @@
   --radius-full: 999px;
 
   --shadow-card: none;
+  --shadow-button-focus: 0 0 0 3px rgba(26, 239, 168, 0.35);
+  --shadow-field-focus: 0 0 0 3px rgba(26, 239, 168, 0.15);
   --glow-primary: 0 0 24px rgba(26, 239, 168, 0.25);
 
   --transition-fast: 120ms ease;
   --transition-base: 200ms ease;
+}
+
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-bg-base: #ded7ca;
+  --color-bg-shell: #d5cbbb;
+  --color-surface: #efe5d5;
+  --color-surface-hover: #e0e5d8;
+  --color-border: #786c5e;
+  --color-border-subtle: rgba(66, 54, 40, 0.2);
+  --color-primary-500: #006b4b;
+  --color-primary-600: #00573d;
+  --color-primary-100: rgba(0, 107, 75, 0.12);
+  --color-primary-contrast: #faf0dc;
+  --color-text-on-primary: var(--color-primary-contrast);
+  --color-danger: #a71d32;
+  --color-danger-100: rgba(167, 29, 50, 0.12);
+  --color-warning: #754800;
+  --color-info: #005ca8;
+  --color-text-primary: #152c22;
+  --color-text-secondary: #43454b;
+  --color-text-muted: #535252;
+
+  --shadow-card: inset 0 1px 0 rgba(255, 245, 219, 0.8), 0 4px 12px rgba(58, 45, 32, 0.12);
+  --shadow-popover: inset 0 1px 0 rgba(255, 245, 219, 0.8), 0 12px 30px rgba(58, 45, 32, 0.2);
+  --shadow-button-focus: 0 0 0 2px var(--color-primary-500), 0 0 0 5px rgba(0, 107, 75, 0.22);
+  --shadow-field-focus: 0 0 0 3px rgba(0, 107, 75, 0.2);
+
+  // The shader and CSS fallback already dilute these colors against the page.
+  --liquid-emphasis: 1.75;
+  --liquid-ambient: #238e6d;
+  --liquid-deep: #83bea7;
+  --liquid-light: #1ba77c;
+  --liquid-highlight: #00815b;
+  --liquid-fog: #b4ddcb;
 }
 
 * {

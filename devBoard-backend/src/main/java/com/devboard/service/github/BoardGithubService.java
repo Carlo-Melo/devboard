@@ -92,6 +92,7 @@ public class BoardGithubService {
         b.setDefaultBaseBranch(request.getDefaultBaseBranch() == null || request.getDefaultBaseBranch().isBlank() ? repo.defaultBranch() : request.getDefaultBaseBranch());
         b.setWatchedBranches(new ArrayList<>(request.getWatchedBranches() == null ? List.of() : request.getWatchedBranches()));
         b.setMoveOnCommit(true); b.setMoveOnPrOpen(true); b.setMoveOnPrMerge(true); b.setImportIssues(true); b.setCloseIssueOnDone(true);
+        b.setCreateIssueOnBacklog(true);
         b.setGithubGeneration(b.getGithubGeneration() + 1);
         boards.saveAndFlush(b); // database constraint also arbitrates links racing across different boards
         events.publishEvent(new GithubJobEvent("LINK", b.getId(), repo.id(), userId, null, null, null, b.getGithubGeneration()));
@@ -110,7 +111,7 @@ public class BoardGithubService {
         b.getWatchedBranches().clear(); b.setDefaultBaseBranch("main"); b.setLastSyncAt(null);
     }
     public static void clearTask(Task t) {
-        t.setGithubIssueId(null); t.setGithubIssueNumber(null); t.setGithubIssueUrl(null);
+        t.setGithubIssueId(null); t.setGithubIssueNumber(null); t.setGithubIssueUrl(null); t.setGithubIssueState(null);
         t.setGithubPrId(null); t.setGithubPrUrl(null); t.setGithubPrState(null); t.setBranch(null);
     }
     @Transactional
@@ -149,6 +150,7 @@ public class BoardGithubService {
         if (!r.getBranchPattern().contains("{id}")) throw new InvalidRequestException("Padrão de branch deve conter {id}");
         b.setMoveOnCommit(r.isMoveOnCommit()); b.setMoveOnPrOpen(r.isMoveOnPrOpen()); b.setMoveOnPrMerge(r.isMoveOnPrMerge());
         b.setImportIssues(r.isImportIssues()); b.setCloseIssueOnDone(r.isCloseIssueOnDone()); b.setBranchPattern(r.getBranchPattern());
+        if (r.getCreateIssueOnBacklog() != null) b.setCreateIssueOnBacklog(r.getCreateIssueOnBacklog());
         b.setDefaultBaseBranch(r.getDefaultBaseBranch());
         b.setWatchedBranches(new ArrayList<>(b.hasGithubRepo() && r.getWatchedBranches() != null ? r.getWatchedBranches() : List.of()));
         return mapper.settings(b);

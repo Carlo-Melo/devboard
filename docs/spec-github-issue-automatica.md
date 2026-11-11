@@ -56,6 +56,8 @@ O GitHub pode criar a issue mesmo quando a resposta não chega ao devBoard. O we
 - `POST /api/tasks` mantém a resposta de criação local e seus erros existentes. Estender os DTOs necessários com o estado da criação automática, valores documentados e dados de issue já existentes; manter contratos de backend e frontend alinhados. A confirmação de criação da tarefa não é confirmação de criação da issue.
 - Para repetição segura, disponibilizar uma ação autenticada e autorizada no detalhe da tarefa e um endpoint próprio ou adaptar o endpoint existente `POST /api/tasks/{id}/github-issue/create`, mantendo sua semântica assíncrona. Uma operação pendente, incerta ou com issue já vinculada retorna conflito, sem iniciar outra. Definir resposta clara para falha que não permite repetição e refletir o resultado na interface.
 
+O campo `githubIssueCreationStatus` da resposta detalhada da tarefa usa os valores `NOT_REQUESTED`, `PENDING`, `IN_PROGRESS`, `LINKED`, `FAILED`, `CANCELLED` e `RECONCILIATION_REQUIRED`. `githubIssueCreationRepository` identifica o repositório de origem da operação, inclusive quando ela precisa de investigação. Quando houver vínculo, `githubIssueId` é o identificador global, `githubIssueNumber` é o número no repositório, `githubIssueUrl` é o endereço e `githubIssueState` é `OPEN` ou `CLOSED`, quando conhecido. A resposta `202` da ação de criação informa apenas que o processamento foi agendado.
+
 ## 7. Pontos existentes que a implementação deve considerar
 
 - `TaskService.create` hoje salva a tarefa e pode receber `githubIssueId`; não cria issue automaticamente. Existem mais de um fluxo visual de criação de tarefa: todos devem seguir a mesma regra no backend.

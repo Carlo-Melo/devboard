@@ -1,3 +1,4 @@
+import { ThemeService } from './core/services/theme.service';
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { Router } from '@angular/router';
@@ -14,7 +15,7 @@ import { LiquidBackgroundComponent } from './shared/components/liquid-background
 })
 export class AppComponent {
   title = 'devBoard-frontend';
-  constructor(public router: Router) {}
+  constructor(public router: Router, private readonly theme: ThemeService) {}
   get isWorkspace(): boolean {
     return /^\/(projects|boards|tasks|repositories)(\/|\?|$)/.test(this.router.url);
   }

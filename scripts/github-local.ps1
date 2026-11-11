@@ -6,7 +6,9 @@ param(
     [ValidatePattern('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')]
     [string] $Repository,
     [string] $EnvFile,
-    [string] $MavenCommand = 'mvn'
+    [string] $MavenCommand = 'mvn',
+    [ValidateRange(1, 65535)]
+    [int] $BackendPort = 8080
 )
 
 $ErrorActionPreference = 'Stop'
@@ -83,6 +85,7 @@ if ($Action -eq 'backend') {
     }
     if (-not $maven) { throw 'Maven nao encontrado. Adicione mvn ao PATH ou informe -MavenCommand caminho/para/mvn.cmd.' }
     $env:GITHUB_WEBHOOK_AUTO_REGISTER = 'false'
+    $env:SERVER_PORT = [string] $BackendPort
     Write-Host 'Iniciando backend local; o GitHub CLI deve encaminhar os webhooks assinados.'
     Push-Location $backendRoot
     try {
@@ -94,8 +97,8 @@ if ($Action -eq 'backend') {
 
 if (-not $Repository) { throw 'Informe -Repository DONO/REPOSITORIO para encaminhar os eventos.' }
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw 'Instale o GitHub CLI e execute gh auth login.' }
-Write-Host "Encaminhando push, pull_request e issues de $Repository para localhost:8080. Use Ctrl+C para encerrar."
-& gh webhook forward "--repo=$Repository" '--events=push,pull_request,issues' '--url=http://localhost:8080/webhook/github' "--secret=$env:GITHUB_WEBHOOK_SECRET"
+Write-Host "Encaminhando push, pull_request e issues de $Repository para localhost:${BackendPort}. Use Ctrl+C para encerrar."
+& gh webhook forward "--repo=$Repository" '--events=push,pull_request,issues' "--url=http://localhost:$BackendPort/webhook/github" "--secret=$env:GITHUB_WEBHOOK_SECRET"
 if ($LASTEXITCODE -ne 0) {
     throw 'Falha no encaminhamento. Confira gh auth status e instale a extensao: gh extension install cli/gh-webhook'
 }

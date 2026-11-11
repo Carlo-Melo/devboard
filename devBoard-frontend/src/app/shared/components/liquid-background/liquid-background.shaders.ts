@@ -13,6 +13,7 @@ precision mediump float;
 #endif
 uniform vec2 u_resolution;
 uniform float u_time;
+uniform float u_emphasis;
 uniform vec3 u_background;
 uniform vec3 u_ambient;
 uniform vec3 u_deep;
@@ -62,7 +63,7 @@ void main() {
   vec3 light = mix(u_deep, u_ambient, hollow);
   light = mix(light, u_light, filaments * 0.48);
   light = mix(light, u_highlight, edge * directional * 0.55);
-  color = mix(color, light, intensity);
+  color = mix(color, light, min(intensity * u_emphasis, 1.0));
   gl_FragColor = vec4(color, 1.0);
 }
 `;

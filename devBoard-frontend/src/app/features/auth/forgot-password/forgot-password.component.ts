@@ -26,8 +26,7 @@ export class ForgotPasswordComponent {
     private route: ActivatedRoute
   ) {
     this.form = this.fb.group({
-      email: ['', [Validators.required, Validators.email]],
-      accountType: [this.route.snapshot.queryParamMap.get('accountType') === 'GITHUB' ? 'GITHUB' : 'TRADITIONAL', Validators.required]
+      email: ['', [Validators.required, Validators.email]]
     });
   }
 

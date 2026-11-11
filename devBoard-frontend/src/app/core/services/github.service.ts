@@ -16,4 +16,5 @@ export class GithubService {
   unlink(id: number) { return this.http.delete<void>(`${this.url}/boards/${id}/link-github`); }
   reconnect(id: number) { return this.http.post<GithubSettingsResponse>(`${this.url}/boards/${id}/reconnect-github`, {}); }
   sync(id: number) { return this.http.post<void>(`${this.url}/boards/${id}/sync-github`, {}); }
+  createIssue(taskId: number) { return this.http.post<void>(`${this.url}/tasks/${taskId}/github-issue/create`, {}); }
 }

@@ -25,9 +25,9 @@ Quando um valor não está literalmente visível na imagem de referência (ex.: 
 - Especificação dos componentes visíveis na referência (sidebar, top bar, cards, gráficos, badges, avatar)
 - Tokens prontos para uso em SCSS
 - Mapeamento dos componentes do design system para as telas reais do devBoard
+- Tema escuro padrão, tema claro opcional e controle de preferência no menu do perfil
 
 ### Fora do escopo da versão 1.0.0
-- Tema claro (a referência define apenas tema escuro; ver seção 10)
 - Biblioteca de componentes Angular já implementada (este documento é a especificação; a implementação é trabalho de frontend subsequente)
 - Ilustrações, ícones customizados de marca (usa-se biblioteca de ícones de linha padrão — ver 3.7)
 
@@ -37,6 +37,8 @@ Quando um valor não está literalmente visível na imagem de referência (ex.: 
 
 Dashboard escuro, denso em dados, com um único acento de cor (verde-menta) usado com disciplina — nunca mais de uma cor de destaque compete por atenção na mesma tela. Cards em superfície ligeiramente mais clara que o fundo, cantos bem arredondados, bordas quase invisíveis (contraste vem de diferença de luminosidade, não de linhas fortes). Números grandes e brancos carregam a informação principal; texto de apoio é cinza-esverdeado discreto.
 
+O tema escuro é o padrão. O tema claro é uma variação da mesma identidade visual e segue as regras da seção 10.
+
 Elemento de marca: faixas diagonais em gradiente verde, decorativas, nos cantos da tela — usadas com moderação, nunca sobre área de conteúdo denso (ver 5.10).
 
 ---
@@ -44,6 +46,8 @@ Elemento de marca: faixas diagonais em gradiente verde, decorativas, nos cantos 
 ## 4. FUNDAMENTOS
 
 ### 4.1 Paleta de cores
+
+Os valores a seguir correspondem ao tema escuro. No tema claro, os mesmos papéis semânticos recebem valores adequados às superfícies claras, conforme a seção 10.
 
 | Token | Hex / valor | Uso |
 |---|---|---|
@@ -287,7 +291,33 @@ Labels do projeto são tags (5.6) com cor definida pelo usuário — nesse caso 
 
 ## 10. TEMA CLARO
 
-A referência define apenas tema escuro. O devBoard não exige tema claro na versão 1.0.0; se vier a ser solicitado em uma versão posterior, a estratégia é inverter a escala de superfície (`--color-bg-base` → quase branco, `--color-surface` → branco, texto invertido) mantendo `--color-primary-500` como único acento — não redesenhar componentes, apenas reatribuir tokens.
+A referência visual original define o tema escuro. O devBoard também oferece um tema claro opcional, preservando a mesma identidade, estrutura e hierarquia visual.
+
+### 10.1 Escolha e persistência
+
+- Na primeira visita, sem preferência salva, o sistema usa **modo escuro**, independentemente do tema configurado no sistema operacional.
+- Ao abrir o menu pelo ícone do perfil, a pessoa encontra uma chave identificada como **Modo claro**. Ligada significa tema claro; desligada significa tema escuro. O estado da chave deve refletir o tema em uso.
+- Alterar a chave aplica o tema imediatamente, sem recarregar a página nem interromper formulários, navegação ou operações em andamento.
+- A escolha é salva localmente no navegador e permanece após atualização, navegação, fechamento e nova abertura. A preferência vale para a aplicação no mesmo navegador, inclusive após sair da conta; não exige sincronização entre dispositivos ou contas.
+- Se não houver preferência válida ou o armazenamento estiver indisponível, o tema escuro é o padrão; a troca deve continuar funcionando durante a sessão.
+- A chave é acessível por teclado e comunica seu nome e estado a tecnologias assistivas. Seu foco deve ser visível em ambos os temas.
+
+### 10.2 Aparência e aplicação
+
+- O tema claro usa fundo quase branco, superfícies claras distinguíveis, bordas discretas e textos escuros. O verde permanece como acento de marca; tons e pares de cores devem ser ajustados quando necessário para legibilidade.
+- Os dois temas compartilham os mesmos papéis semânticos de cor, tipografia, espaçamento, raios e componentes. A troca reatribui tokens, sem modificar a estrutura ou as funcionalidades das telas.
+- O tema escolhido se aplica a toda a interface, inclusive autenticação, navegação, projetos, quadros, tarefas, membros, repositórios, formulários, diálogos, seletores, gráficos, avisos e estados de carregamento, vazio e erro.
+- Controles nativos, como seletores e campos de data, devem acompanhar o tema na medida permitida pelo navegador. Fundos decorativos e gráficos devem permanecer legíveis e coerentes com a superfície escolhida.
+- Texto normal deve atingir contraste mínimo de 4,5:1; texto grande e indicadores visuais necessários à identificação de controles e foco devem atingir pelo menos 3:1. Cor não pode ser o único meio de comunicar estado ou erro.
+
+### 10.3 Critérios de aceite
+
+1. Sem preferência salva, a aplicação abre no tema escuro e a chave **Modo claro** está desligada.
+2. No menu do perfil, ligar a chave aplica o tema claro imediatamente; desligá-la restaura o escuro.
+3. Após recarregar e reabrir a aplicação no mesmo navegador, o último tema escolhido continua ativo, inclusive nas telas de autenticação.
+4. A troca não apaga dados digitados nem altera o funcionamento de controles, permissões ou navegação.
+5. Textos, controles, popups e estados interativos permanecem legíveis e utilizáveis com mouse, toque e teclado nos dois temas.
+6. Sem acesso ao armazenamento local ou com valor salvo inválido, a aplicação permanece utilizável e inicia no tema escuro.
 
 ---
 

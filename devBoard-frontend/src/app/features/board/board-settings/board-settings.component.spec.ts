@@ -17,7 +17,7 @@ describe('BoardSettingsComponent', () => {
     boards = jasmine.createSpyObj('BoardService', ['update', 'delete']);
     members = jasmine.createSpyObj('MemberService', ['importGithub']);
     projects = jasmine.createSpyObj('ProjectService', ['getById']);
-    github.settings.and.returnValue(of({ board, moveOnCommit: true, moveOnPrOpen: true, moveOnPrMerge: true, importIssues: true, closeIssueOnDone: true, branchPattern: 'feature/task-{id}-{title}' }));
+    github.settings.and.returnValue(of({ board, moveOnCommit: true, moveOnPrOpen: true, moveOnPrMerge: true, importIssues: true, closeIssueOnDone: true, createIssueOnBacklog: false, branchPattern: 'feature/task-{id}-{title}' }));
     projects.getById.and.returnValue(of({ currentUserRole: 'ADMIN' } as any));
     await TestBed.configureTestingModule({ imports: [BoardSettingsComponent], providers: [
       provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '7' } } } },
@@ -27,7 +27,7 @@ describe('BoardSettingsComponent', () => {
   });
   function create() { const f = TestBed.createComponent(BoardSettingsComponent); f.detectChanges(); return f; }
   it('blocks archived settings and offers a return to the project', () => {
-    github.settings.and.returnValue(of({ board: { ...board, archived: true }, moveOnCommit: true, moveOnPrOpen: true, moveOnPrMerge: true, importIssues: true, closeIssueOnDone: true, branchPattern: 'feature/task-{id}-{title}' }));
+    github.settings.and.returnValue(of({ board: { ...board, archived: true }, moveOnCommit: true, moveOnPrOpen: true, moveOnPrMerge: true, importIssues: true, closeIssueOnDone: true, createIssueOnBacklog: false, branchPattern: 'feature/task-{id}-{title}' }));
     const fixture = create();
     expect(fixture.nativeElement.textContent).toContain('Board arquivado');
     expect(fixture.nativeElement.querySelector('a[href="/projects/2"]')).toBeTruthy();
@@ -53,6 +53,15 @@ describe('BoardSettingsComponent', () => {
     const f = create(); expect(f.componentInstance.canManage).toBeFalse();
     expect(f.nativeElement.textContent).not.toContain('Excluir board');
   });
+  it('mostra a automação ao viewer sem permitir alteração', () => {
+    github.settings.and.returnValue(of({ board: { ...board, githubRepoId: 42 }, moveOnCommit: true, moveOnPrOpen: true, moveOnPrMerge: true, importIssues: true, closeIssueOnDone: true, createIssueOnBacklog: true, branchPattern: 'feature/task-{id}-{title}' }));
+    projects.getById.and.returnValue(of({ currentUserRole: 'VIEWER' } as any));
+    const f = create(); f.detectChanges();
+    const checkbox: HTMLInputElement = f.nativeElement.querySelector('input[formControlName="createIssueOnBacklog"]');
+    expect(checkbox.checked).toBeTrue();
+    expect(checkbox.closest('fieldset')?.disabled).toBeTrue();
+    expect(f.nativeElement.textContent).not.toContain('Salvar automações');
+  });
   it('displays a repository conflict returned by the backend', () => {
     github.link.and.returnValue(throwError(() => ({ status: 409, message: 'Repositório já vinculado' })));
     const f = create(); f.componentInstance.linkForm.controls.repositoryId.setValue(123); f.componentInstance.link();
@@ -60,7 +69,7 @@ describe('BoardSettingsComponent', () => {
   });
   it('permite administrador reativar o board suspenso com sua credencial', () => {
     const suspended = { ...board, githubRepoId: 42, githubReauthRequired: true };
-    const settings = { board: suspended, moveOnCommit: true, moveOnPrOpen: true, moveOnPrMerge: true, importIssues: true, closeIssueOnDone: true, branchPattern: 'feature/task-{id}-{title}' };
+    const settings = { board: suspended, moveOnCommit: true, moveOnPrOpen: true, moveOnPrMerge: true, importIssues: true, closeIssueOnDone: true, createIssueOnBacklog: false, branchPattern: 'feature/task-{id}-{title}' };
     github.settings.and.returnValue(of(settings));
     github.reconnect.and.returnValue(of(settings));
     const f = create(); f.detectChanges();

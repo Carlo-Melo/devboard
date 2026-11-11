@@ -6,11 +6,11 @@ export interface GithubRepoResponse {
 export interface GithubSettingsResponse {
   board: BoardResponse;
   moveOnCommit: boolean; moveOnPrOpen: boolean; moveOnPrMerge: boolean;
-  importIssues: boolean; closeIssueOnDone: boolean; branchPattern: string;
+  importIssues: boolean; closeIssueOnDone: boolean; createIssueOnBacklog: boolean; branchPattern: string;
 }
 export interface GithubSettingsRequest {
   moveOnCommit: boolean; moveOnPrOpen: boolean; moveOnPrMerge: boolean;
-  importIssues: boolean; closeIssueOnDone: boolean; branchPattern: string;
+  importIssues: boolean; closeIssueOnDone: boolean; createIssueOnBacklog: boolean; branchPattern: string;
   defaultBaseBranch: string; watchedBranches: string[];
 }
 export interface GithubDestination { projectId: number; projectName: string; boardId: number; boardName: string; }

@@ -54,6 +54,9 @@ public class TaskService {
     private final ApplicationEventPublisher eventPublisher;
     private final com.devboard.service.github.TaskGithubService githubService;
     private final LabelService labelService;
+    private final com.devboard.service.github.IssueCreationService issueCreationService;
+    private final com.devboard.repository.BoardRepository boardRepository;
+    private final jakarta.persistence.EntityManager entityManager;
 
     @Transactional
     public TaskResponse create(CreateTaskRequest request, Long userId) {
@@ -85,9 +88,27 @@ public class TaskService {
         task.setEstimate(request.getEstimate());
         task.setPosition((int) taskRepository.countByColumnIdAndArchivedFalse(column.getId()));
 
-        if (request.getGithubIssueId() != null) githubService.attachIssue(task, request.getGithubIssueId(), userId);
+        if (request.getGithubIssueId() != null) {
+            var lockedBoard = boardRepository.findLockedById(column.getBoard().getId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Quadro não encontrado"));
+            entityManager.refresh(lockedBoard);
+            githubService.attachIssue(task, request.getGithubIssueId(), userId);
+        }
         Task saved = taskRepository.save(task);
         if (request.getLabelIds() != null) labelService.apply(saved.getId(), request.getLabelIds(), userId);
+
+        var board = column.getBoard();
+        if (request.getGithubIssueId() == null && column.getRole() == ColumnRole.BACKLOG && board.hasGithubRepo()
+                && board.isCreateIssueOnBacklog()
+                && !Boolean.TRUE.equals(board.getProject().getArchived())) {
+            var lockedBoard = boardRepository.findLockedById(board.getId()).orElseThrow(() -> new ResourceNotFoundException("Quadro não encontrado"));
+            entityManager.refresh(lockedBoard);
+            if (lockedBoard.hasGithubRepo() && lockedBoard.isCreateIssueOnBacklog()
+                    && !Boolean.TRUE.equals(lockedBoard.getArchived()) && !Boolean.TRUE.equals(lockedBoard.getProject().getArchived())) {
+                if (lockedBoard.isGithubReauthRequired()) issueCreationService.unavailable(saved, userId);
+                else issueCreationService.schedule(saved, userId);
+            }
+        }
 
         eventPublisher.publishEvent(new TaskActivityEvent(saved, userId, TaskActivityType.CREATED, "Tarefa criada"));
 

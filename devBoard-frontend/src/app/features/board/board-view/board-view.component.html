@@ -62,7 +62,8 @@
         </select>
       </div>
 
-      <div class="board-columns" cdkDropListGroup>
+      <div class="board-scroll-area" appBoardPan>
+      <div class="board-columns" cdkScrollable cdkDropListGroup>
         <div class="board-column" *ngFor="let column of board.columns">
           <div class="board-column-header">
             <ng-container *ngIf="editingColumnId !== column.id">
@@ -109,7 +110,7 @@
             <p>Excluir a coluna "{{ column.name }}"?</p>
             <div class="field" *ngIf="column.taskCount > 0">
               <label>Esta coluna tem {{ column.taskCount }} tarefa(s) — escolha o destino:</label>
-              <select [(ngModel)]="deleteMoveTargetId">
+              <select aria-label="Coluna de destino das tarefas" [(ngModel)]="deleteMoveTargetId">
                 <option [ngValue]="null">Selecione uma coluna...</option>
                 <option *ngFor="let other of otherColumns(column)" [ngValue]="other.id">{{ other.name }}</option>
               </select>
@@ -133,6 +134,7 @@
             [cdkDropListData]="column.tasks"
             [cdkDropListConnectedTo]="connectedDropLists()"
             [cdkDropListEnterPredicate]="canEnterColumn(column)"
+            [cdkDropListAutoScrollStep]="8"
             (cdkDropListDropped)="drop($event, column)">
 
             <div
@@ -213,6 +215,8 @@
             </div>
           </div>
         </div>
+      </div>
+      <div class="board-scrollbar" role="region" aria-label="Rolagem horizontal do quadro" tabindex="0"><div></div></div>
       </div>
     </ng-container>
 

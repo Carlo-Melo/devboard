@@ -53,4 +53,12 @@ class BoardGithubLifecycleTest {
         assertThatCode(() -> listener.job(event)).doesNotThrowAnyException();
         verify(jobs, times(2)).execute(event);
     }
+    @Test void createIssue_naoDeveRepetirRespostaAmbigua() {
+        GithubJobService jobs = mock(GithubJobService.class); GithubEventProcessor processor = mock(GithubEventProcessor.class);
+        GithubEventListener listener = new GithubEventListener(jobs, processor);
+        GithubJobEvent event = new GithubJobEvent("CREATE_ISSUE", 2L, 90L, 7L, null, 42L, null);
+        doThrow(new ExternalServiceException("Indisponível")).when(jobs).execute(event);
+        assertThatCode(() -> listener.job(event)).doesNotThrowAnyException();
+        verify(jobs, times(1)).execute(event);
+    }
 }

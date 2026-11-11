@@ -57,6 +57,35 @@ describe('BoardViewComponent', () => {
     expect(fixture.componentInstance.isLoading).toBeFalse();
   });
 
+  it('synchronizes the scrollbar and pans only from empty board space', () => {
+    boardServiceSpy.getById.and.returnValue(of(boardResponse()));
+    const fixture = createComponent();
+    const board: HTMLElement = fixture.nativeElement.querySelector('.board-columns');
+    const scrollbar: HTMLElement = fixture.nativeElement.querySelector('.board-scrollbar');
+    document.body.appendChild(fixture.nativeElement);
+    board.style.width = '300px';
+    scrollbar.hidden = false;
+    scrollbar.style.width = '300px';
+    (scrollbar.firstElementChild as HTMLElement).style.width = '1000px';
+    spyOn(board, 'setPointerCapture');
+    spyOn(board, 'hasPointerCapture').and.returnValue(false);
+    board.scrollLeft = 120;
+    board.dispatchEvent(new Event('scroll'));
+    expect(scrollbar.scrollLeft).toBe(board.scrollLeft);
+
+    board.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 200, bubbles: true }));
+    expect(board.classList.contains('is-panning')).toBeTrue();
+    board.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 150, bubbles: true }));
+    expect(board.scrollLeft).toBe(170);
+    board.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', bubbles: true }));
+    expect(board.classList.contains('is-panning')).toBeFalse();
+
+    board.querySelector('button')!.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2, pointerType: 'mouse', button: 0, bubbles: true }));
+    expect(board.classList.contains('is-panning')).toBeFalse();
+    fixture.nativeElement.remove();
+    fixture.destroy();
+  });
+
   it('keeps five typical tasks visible in a column without internal scrolling', () => {
     const tasks = Array.from({ length: 5 }, (_, index) => ({
       id: index + 1, title: `Tarefa de desenvolvimento ${index + 1}`, type: 'DEV', priority: 'MEDIUM',

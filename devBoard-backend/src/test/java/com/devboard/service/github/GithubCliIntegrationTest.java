@@ -81,6 +81,8 @@ class GithubCliIntegrationTest {
             assertThat(tasks.getById(taskId, ownerId).getColumnName()).isEqualTo("In Progress");
             assertThat(jdbc.queryForObject("SELECT status FROM github_deliveries WHERE id=?", String.class, delivery)).isEqualTo("PROCESSED");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM task_activities WHERE task_id=? AND type='COMMIT_RECEIVED'", Integer.class, taskId)).isEqualTo(1);
+            String metadata = jdbc.queryForObject("SELECT metadata FROM task_activities WHERE task_id=? AND type='COMMIT_RECEIVED'", String.class, taskId);
+            assertThat(metadata).contains("Teste #" + taskId, "Autor CLI", "https://github.com/org/repo/commit/");
         });
         assertThat(jdbc.queryForObject("SELECT count(*) FROM github_deliveries WHERE id=?", Integer.class, delivery)).isEqualTo(1);
     }
@@ -109,7 +111,8 @@ class GithubCliIntegrationTest {
     private byte[] pushPayload(String message) throws Exception {
         return json.writeValueAsBytes(Map.of("repository", Map.of("id", repoId),
                 "ref", "refs/heads/feature/task-" + taskId + "-teste",
-                "commits", List.of(Map.of("id", UUID.randomUUID().toString(), "message", message))));
+                "commits", List.of(Map.of("id", UUID.randomUUID().toString(), "message", message,
+                        "author", Map.of("name", "Autor CLI"), "url", "https://github.com/org/repo/commit/123"))));
     }
 
     private String signature(byte[] payload) throws Exception {

@@ -198,14 +198,14 @@ Ao desconectar, os boards que dependem da credencial são bloqueados e sua gera�
 
 ### 4.6 Solicitar recuperação — `POST /forgot-password`
 
-**Entrada**: email, `accountType` opcional (`TRADITIONAL` por padrão ou `GITHUB`) e `returnUrl` opcional.
+**Entrada**: email e `returnUrl` opcional.
 
 **Comportamento**
 - Sempre responde 200 com a mesma mensagem, exista ou não o email.
-- A conta é selecionada pela origem indicada, sem modificar a outra conta que use o mesmo endereço. Invalida tokens pendentes dessa conta, gera novo token e dispara email.
-- Contas GitHub sem senha também podem usar a recuperação para definir uma senha; após a definição, o login por senha usa seu username.
+- Somente contas criadas com email e senha recebem um token; contas GitHub devem ser recuperadas no próprio GitHub. Invalida tokens pendentes da conta tradicional, gera novo token e dispara email.
+- Tokens de recuperação antigos de contas GitHub não são aceitos.
 
-**Limite de uso**: máximo 3 solicitações por hora por email e por IP. Excedido → 429.
+**Limite de uso**: máximo 10 solicitações por email em uma janela fixa de 5 minutos. Excedido → 429.
 
 **Saída (200)**: mensagem genérica de confirmação
 

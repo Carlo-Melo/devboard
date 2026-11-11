@@ -13,6 +13,10 @@ import java.util.List;
 public class TaskResponse {
 
     private Long githubIssueId;
+    private Integer githubIssueNumber;
+    private String githubIssueCreationStatus;
+    private String githubIssueCreationRepository;
+    private String githubIssueState;
     private String githubIssueUrl;
     private Long githubPrId;
     private String githubPrUrl;

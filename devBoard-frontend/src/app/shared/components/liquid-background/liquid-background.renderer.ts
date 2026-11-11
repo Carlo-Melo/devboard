@@ -29,7 +29,7 @@ export class LiquidBackgroundRenderer {
       const position = gl.getAttribLocation(this.program, 'a_position');
       gl.enableVertexAttribArray(position);
       gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-      for (const name of ['resolution', 'time', ...LIQUID_COLORS]) {
+      for (const name of ['resolution', 'time', 'emphasis', ...LIQUID_COLORS]) {
         const location = gl.getUniformLocation(this.program, `u_${name}`);
         if (location === null) throw new Error(`Missing WebGL uniform: ${name}`);
         this.uniforms.set(name, location);
@@ -57,10 +57,11 @@ export class LiquidBackgroundRenderer {
     return changed;
   }
 
-  setPalette(palette: LiquidPalette): void {
+  setPalette(palette: LiquidPalette, emphasis: number): void {
     for (const name of LIQUID_COLORS) {
       this.gl.uniform3fv(this.uniforms.get(name)!, palette[name]);
     }
+    this.gl.uniform1f(this.uniforms.get('emphasis')!, emphasis);
   }
 
   draw(time: number): void {

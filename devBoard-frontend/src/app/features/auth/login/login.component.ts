@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -13,12 +13,13 @@ import { safeReturnUrl } from '../../../core/utils/safe-return-url';
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss'
 })
-export class LoginComponent {
+export class LoginComponent implements OnDestroy {
 
   showPassword = false;
   loginForm: FormGroup;
   isLoading = false;
   errorMessage: string | null = null;
+  private errorTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private fb: FormBuilder,
@@ -46,12 +47,14 @@ export class LoginComponent {
   }
 
   onSubmit(): void {
+    if (this.isLoading) return;
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
       return;
     }
 
     this.isLoading = true;
+    clearTimeout(this.errorTimer);
     this.errorMessage = null;
 
     this.authService.login(this.loginForm.value).subscribe({
@@ -61,8 +64,15 @@ export class LoginComponent {
       },
       error: (err: ApiError) => {
         this.isLoading = false;
-        this.errorMessage = err.message;
+        this.errorMessage = err.status === 401
+          ? `${err.message}. Esta tentativa conta para o limite de login.`
+          : err.message;
+        this.errorTimer = setTimeout(() => { this.errorMessage = null; }, 5000);
       }
     });
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.errorTimer);
   }
 }
