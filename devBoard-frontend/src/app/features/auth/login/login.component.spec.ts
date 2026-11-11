@@ -1,6 +1,6 @@
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { LoginComponent } from './login.component';
 import { AuthService } from '../../../core/services/auth.service';
 import { ApiError } from '../../../core/models/api-error.model';
@@ -72,6 +72,33 @@ describe('LoginComponent', () => {
     fixture.componentInstance.loginForm.setValue({ emailOrUsername: 'joao_dev', password: 'errada' });
     fixture.componentInstance.onSubmit();
 
-    expect(fixture.componentInstance.errorMessage).toBe('Credenciais inválidas');
+    expect(fixture.componentInstance.errorMessage).toContain('Credenciais inválidas');
+    expect(fixture.componentInstance.errorMessage).toContain('tentativa conta');
+  });
+
+  it('renova o aviso a cada falha e o remove após cinco segundos', fakeAsync(() => {
+    authServiceSpy.login.and.returnValue(throwError(() => ({ status: 401, message: 'Credenciais inválidas' })));
+    const fixture = createComponent();
+    fixture.componentInstance.loginForm.setValue({ emailOrUsername: 'joao', password: 'errada' });
+    fixture.componentInstance.onSubmit();
+    tick(4000);
+    fixture.componentInstance.onSubmit();
+    tick(4000);
+    expect(fixture.componentInstance.errorMessage).toContain('Credenciais inválidas');
+    tick(1000);
+    expect(fixture.componentInstance.errorMessage).toBeNull();
+  }));
+
+  it('ignora novos envios enquanto o login está em andamento', () => {
+    const response = new Subject<AuthResponse>();
+    authServiceSpy.login.and.returnValue(response);
+    const fixture = createComponent();
+    fixture.componentInstance.loginForm.setValue({ emailOrUsername: 'joao', password: 'senha' });
+    fixture.componentInstance.onSubmit();
+    fixture.componentInstance.onSubmit();
+    fixture.detectChanges();
+    expect(authServiceSpy.login).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('.login-spinner')).not.toBeNull();
   });
 });

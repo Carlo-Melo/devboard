@@ -1,15 +1,19 @@
 <div class="auth-page"><div class="auth-card">
-  <h1>Verifique seu email</h1>
-  <p>Informe o código recebido. Ele expira em 10 minutos. Caso não receba, solicite outro código.</p>
-  <p role="status" *ngIf="message">{{ message }}</p>
-  <p role="alert" *ngIf="error">{{ error }}</p>
+  <h1>{{ verified ? 'Email verificado!' : 'Verifique seu email' }}</h1>
+  <p *ngIf="!verified">Informe o código recebido. Ele expira em 10 minutos. Caso não receba, solicite outro código.</p>
+  <p role="status" *ngIf="verified">Seu email foi verificado. Você já pode entrar na sua conta.</p>
+  <div class="notice" role="status" *ngIf="message && !verified">{{ message }}</div>
+  <div class="notice notice-error" role="alert" *ngIf="error">{{ error }}</div>
   <form [formGroup]="form" (ngSubmit)="verify()" *ngIf="!verified">
     <div class="field"><label for="email">Email</label><input id="email" type="email" formControlName="email" autocomplete="email"></div>
     <div class="field"><label for="code">Código de 8 dígitos</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" formControlName="code"></div>
     <div class="field"><label for="password">Senha da conta</label><input id="password" type="password" autocomplete="current-password" formControlName="password"></div>
     <p>Não conhece a senha? <a routerLink="/forgot-password" [queryParams]="{returnUrl: returnUrl}">Redefina sua senha</a> antes de verificar.</p>
-    <button type="submit" [disabled]="busy">Verificar</button>
-    <button type="button" [disabled]="busy" (click)="resend()">Solicitar novo código</button>
+    <div class="verification-actions">
+      <button type="submit" [disabled]="busy">Verificar</button>
+      <button type="button" [disabled]="busy" (click)="resend()">Solicitar novo código</button>
+    </div>
   </form>
-  <p><a routerLink="/login" [queryParams]="{returnUrl: returnUrl}">Voltar para entrar</a></p>
+  <a *ngIf="verified; else loginLink" class="login-button" routerLink="/login" [queryParams]="{returnUrl: returnUrl}">Voltar para o login</a>
+  <ng-template #loginLink><p><a routerLink="/login" [queryParams]="{returnUrl: returnUrl}">Voltar para entrar</a></p></ng-template>
 </div></div>

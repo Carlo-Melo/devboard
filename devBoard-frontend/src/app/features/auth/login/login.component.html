@@ -1,10 +1,10 @@
 <div class="auth-page">
-  <a routerLink="/login" class="brand auth-brand" aria-label="devBoard — início"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="brand-name">dev<span>Board</span></span></a>
+  <a routerLink="/login" class="brand auth-brand" aria-label="DevBoard — início"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Dev<span>Board</span></span></a>
   <span class="auth-caption"><span class="status-dot"></span> Um espaço para suas próximas entregas</span>
   <div class="auth-card">
-    <p class="eyebrow">SEU PRÓXIMO PASSO COMEÇA AQUI</p><h1>Bom ter você de volta.</h1><p>Entre no devBoard e dê continuidade às suas ideias.</p>
+    <p class="eyebrow">SEU PRÓXIMO PASSO COMEÇA AQUI</p><p class="login-description">Entre no devBoard e dê continuidade às suas ideias.</p>
 
-    <div class="alert alert-error" role="alert" *ngIf="errorMessage">{{ errorMessage }}</div>
+    <div class="login-toast" role="alert" *ngIf="errorMessage">{{ errorMessage }}</div>
 
     <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
 
@@ -25,7 +25,7 @@
       </div>
 
       <button type="submit" [disabled]="isLoading">
-        {{ isLoading ? 'Entrando...' : 'Entrar' }}
+        <span class="login-spinner" *ngIf="isLoading" aria-hidden="true"></span>{{ isLoading ? 'Entrando...' : 'Entrar' }}
       </button>
     </form>
 
@@ -37,11 +37,11 @@
       </svg>
       Entrar com GitHub
     </button>
-    <p>Já tem conta local? Entre com email e senha e conecte o GitHub na página de repositórios.</p>
+    <p class="login-description">Já tem conta local? Entre com email e senha e conecte o GitHub na página de repositórios.</p>
 
 
-    <p class="switch-link">Precisa verificar seu email? <a routerLink="/verify-email" [queryParams]="{returnUrl: returnUrl}">Solicitar código</a></p>
-    <p class="switch-link">Não tem conta? <a routerLink="/register" [queryParams]="{returnUrl: returnUrl}">Criar conta</a></p>
+    <p class="switch-link login-description">Precisa verificar seu email? <a routerLink="/verify-email" [queryParams]="{returnUrl: returnUrl}">Solicitar código</a></p>
+    <p class="switch-link login-description">Não tem conta? <a routerLink="/register" [queryParams]="{returnUrl: returnUrl}">Criar conta</a></p>
   </div>
   <footer class="auth-footer">Organize ideias. Conecte pessoas. Entregue melhor.</footer>
 </div>

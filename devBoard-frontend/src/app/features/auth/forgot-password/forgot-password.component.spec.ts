@@ -41,7 +41,7 @@ describe('ForgotPasswordComponent', () => {
     fixture.componentInstance.form.patchValue({ email: 'joao@example.com' });
     fixture.componentInstance.onSubmit();
 
-    expect(authServiceSpy.forgotPassword).toHaveBeenCalledWith({ email: 'joao@example.com', accountType: 'TRADITIONAL', returnUrl: null });
+    expect(authServiceSpy.forgotPassword).toHaveBeenCalledWith({ email: 'joao@example.com', returnUrl: null });
     expect(fixture.componentInstance.submitted).toBeTrue();
   });
 
@@ -57,11 +57,8 @@ describe('ForgotPasswordComponent', () => {
     expect(fixture.componentInstance.submitted).toBeFalse();
   });
 
-  it('recupera a conta GitHub somente quando ela é selecionada', () => {
-    authServiceSpy.forgotPassword.and.returnValue(of({ success: true, message: 'ok' }));
+  it('não exibe seletor de tipo de conta', () => {
     const fixture = createComponent();
-    fixture.componentInstance.form.patchValue({ email: 'joao@example.com', accountType: 'GITHUB' });
-    fixture.componentInstance.onSubmit();
-    expect(authServiceSpy.forgotPassword).toHaveBeenCalledWith({ email: 'joao@example.com', accountType: 'GITHUB', returnUrl: null });
+    expect(fixture.nativeElement.querySelector('select')).toBeNull();
   });
 });
