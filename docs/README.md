@@ -66,6 +66,13 @@ claude.md/agents.md
 
 ---
 
+## Infraestrutura
+
+- [Spec de infraestrutura na Hostinger](spec-infra-hostinger.md)
+- [Guia de deploy na Hostinger](deploy-hostinger.md)
+
+---
+
 ## Anatomia de uma spec
 
 Todas seguem a mesma estrutura:

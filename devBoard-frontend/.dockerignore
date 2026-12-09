@@ -1,0 +1,8 @@
+**
+!package*.json
+!angular.json
+!tsconfig*.json
+!src/
+!src/**
+!nginx/
+!nginx/*.conf

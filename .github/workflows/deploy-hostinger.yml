@@ -1,0 +1,103 @@
+name: CI e deploy na Hostinger
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Testar e compilar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: devboard
+          POSTGRES_USER: devboard
+          POSTGRES_PASSWORD: devboard-ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U devboard -d devboard"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      DB_URL: jdbc:postgresql://localhost:5432/devboard
+      DB_USER: devboard
+      DB_PASSWORD: devboard-ci
+      JWT_SECRET: 'devboard-ci-0000000000000000000000000000000000000000000000000000'
+      ENCRYPTION_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '20'
+      - name: Testar backend
+        run: mvn -B -ntp -f devBoard-backend/pom.xml test
+      - name: Testar frontend
+        working-directory: devBoard-frontend
+        run: |
+          npm ci
+          npm test -- --watch=false --browsers=ChromeHeadless
+          npm run build -- --configuration production
+
+  deploy:
+    name: Publicar homologação
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: homologacao
+    concurrency:
+      group: devboard-hostinger
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Montar imagens da revisão
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -t "devboard-web:$GITHUB_SHA" ./devBoard-frontend
+          docker build --platform linux/amd64 -t "devboard-api:$GITHUB_SHA" ./devBoard-backend
+          docker image save "devboard-web:$GITHUB_SHA" "devboard-api:$GITHUB_SHA" |
+            gzip -1 > "$RUNNER_TEMP/devboard-images.tar.gz"
+      - name: Enviar e publicar
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.VPS_SSH_KNOWN_HOSTS }}
+          VPS_HOST: ${{ vars.VPS_HOST }}
+        run: |
+          set -euo pipefail
+          : "${SSH_KEY:?Configure VPS_SSH_KEY}"
+          : "${SSH_KNOWN_HOSTS:?Configure VPS_SSH_KNOWN_HOSTS}"
+          : "${VPS_HOST:?Configure VPS_HOST}"
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          keydir=$(mktemp -d)
+          trap 'rm -f "$keydir/id" "$keydir/known_hosts"; rmdir "$keydir"' EXIT
+          umask 077
+          printf '%s\n' "$SSH_KEY" > "$keydir/id"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$keydir/known_hosts"
+          unset SSH_KEY SSH_KNOWN_HOSTS
+          package="$RUNNER_TEMP/devboard-images.tar.gz"
+          checksum=$(sha256sum "$package")
+          ssh -T -i "$keydir/id" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$keydir/known_hosts" \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+            "devboard-deploy@$VPS_HOST" "publish $GITHUB_SHA ${checksum%% *}" < "$package"
+      - name: Verificar HTTPS público
+        run: curl -fsS --retry 5 --max-time 15 https://app.devboardapp.tech/api/health
