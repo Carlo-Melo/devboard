@@ -1,0 +1,90 @@
+name: devboard
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  web:
+    image: devboard-web:${DEVBOARD_VERSION:-local}
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      edge:
+        ipv4_address: 172.31.249.2
+
+  api:
+    image: devboard-api:${DEVBOARD_VERSION:-local}
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_AUTOCONFIGURE_EXCLUDE: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_TOMCAT_REMOTEIP_INTERNALPROXIES: '172\.31\.249\.2'
+      APP_BASE_URL: ${APP_BASE_URL:?Defina APP_BASE_URL}
+      CORS_ALLOWED_ORIGINS: ${APP_BASE_URL:?Defina APP_BASE_URL}
+      DB_URL: jdbc:postgresql://db:5432/devboard
+      DB_USER: devboard
+      DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Defina ENCRYPTION_KEY}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_OAUTH_CALLBACK_URL: ${APP_BASE_URL:?Defina APP_BASE_URL}/api/auth/github/callback
+      GITHUB_WEBHOOK_URL: ${APP_BASE_URL:?Defina APP_BASE_URL}/webhook/github
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:?Defina GITHUB_WEBHOOK_SECRET}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-${MAIL_USER:-}}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=65.0
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health"]
+      interval: 10s
+      timeout: 3s
+      start_period: 45s
+      retries: 6
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - edge
+      - data
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: devboard
+      POSTGRES_USER: devboard
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "devboard", "-d", "devboard"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - data
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.31.249.0/28
+          ip_range: 172.31.249.8/29
+  data:
+    internal: true
+
+volumes:
+  postgres-data:

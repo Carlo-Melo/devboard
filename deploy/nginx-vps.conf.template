@@ -1,0 +1,32 @@
+log_format devboard '$remote_addr [$time_local] $request_method $status $request_time';
+
+server {
+    listen 80 default_server;
+    server_name ${DEVBOARD_HOSTNAME};
+    access_log /dev/stdout devboard;
+    error_log /dev/null;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://${DEVBOARD_HOSTNAME}$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl default_server;
+    server_name ${DEVBOARD_HOSTNAME};
+
+    ssl_certificate /etc/letsencrypt/live/${DEVBOARD_HOSTNAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DEVBOARD_HOSTNAME}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    if ($host != ${DEVBOARD_HOSTNAME}) {
+        return 421;
+    }
+
+    include /etc/nginx/devboard-locations.conf;
+}
