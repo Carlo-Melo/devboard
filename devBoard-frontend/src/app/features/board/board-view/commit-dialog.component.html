@@ -1,0 +1,25 @@
+<app-liquid-background />
+<div class="veil" aria-hidden="true"></div>
+<section>
+  <button class="close" aria-label="Fechar" (click)="dialog.close()">×</button>
+  <h2 id="commit-dialog-title">{{ data.mode === 'command' ? 'Gerar comando' : 'Commit com IA' }}</h2>
+  <strong>#{{ data.task.id }} · {{ data.task.title }}</strong>
+  <p>Repositório: {{ data.board.githubRepoName ? data.board.githubRepoOwner + '/' + data.board.githubRepoName : 'Nenhum' }}<br>
+    Branch esperada: <code>{{ guide.branch }}</code></p>
+  <p *ngIf="guide.error">{{ guide.error }}</p>
+  <p *ngIf="data.board.githubReauthRequired">A integração está suspensa. Reconecte o GitHub para processar o push.</p>
+  <p *ngIf="!hasDestination">Falta uma coluna com o papel Em andamento.</p>
+  <p *ngIf="unwatched">Esta branch não é monitorada. O push será ignorado.</p>
+  <p *ngIf="data.role === 'IN_REVIEW' || data.role === 'DONE'">O push comum preserva a etapa atual desta tarefa.</p>
+  <p role="status">{{ data.setting | async }}</p>
+  <a [routerLink]="['/boards', data.board.id, 'settings']" (click)="dialog.close()">Configurações do board</a>
+  <ng-container *ngIf="guide.text as content">
+    <p *ngIf="data.mode === 'command'">No clone vinculado, confira <code>git remote -v</code>. Se já estiver na branch esperada, continue nela. Se ela existir, use <code>git switch '{{ guide.branch }}'</code>. Para uma branch nova, parta da base correta e use <code>git switch -c '{{ guide.branch }}'</code>. Prepare apenas os arquivos desejados com <code>git add -- caminho/do/arquivo</code> e revise <code>git diff --cached</code>.</p>
+    <p *ngIf="data.mode === 'prompt'">Cole o prompt na IA que tem acesso ao clone do repositório.</p>
+    <label for="commit-content">{{ data.mode === 'command' ? 'Terminal · Bash, Git Bash ou Zsh' : 'Prompt para IA' }}</label>
+    <textarea #field id="commit-content" readonly [value]="content"></textarea>
+    <p>Copiar só prepara o texto. A movimentação depende do push ao GitHub e do processamento do webhook.</p>
+    <button class="btn-primary" (click)="copy(field)">{{ data.mode === 'command' ? 'Copiar comando' : 'Copiar prompt' }}</button>
+    <span role="status">{{ feedback }}</span>
+  </ng-container>
+</section>

@@ -1,4 +1,5 @@
 @import '@angular/cdk/a11y-prebuilt.css';
+@import '@angular/cdk/overlay-prebuilt.css';
 
 /* Design tokens — docs/spec-design-system.md, secao 4. Temas semanticos; ver secao 10 do spec. */
 :root {
@@ -113,3 +114,21 @@ body {
 
 @import 'app/shared/styles/controls';
 @import 'app/shared/styles/workspace';
+
+@media (max-width: 767px) {
+  .page, .auth-card, [role='dialog'] {
+    overflow-wrap: anywhere;
+  }
+
+  .form-actions, .verification-actions {
+    flex-wrap: wrap;
+  }
+
+  /* Campos menores acionam o zoom automático ao receber foco no iOS. */
+  :is(app-root, .cdk-overlay-container) :is(.page, .auth-card, [role='dialog'])
+    :is(input:not([type='checkbox'], [type='radio'], [type='file']), textarea, select) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+}

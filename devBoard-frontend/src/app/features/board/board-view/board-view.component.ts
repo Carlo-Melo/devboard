@@ -1,4 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
+import { CdkMenuModule } from '@angular/cdk/menu';
+import { Dialog, DialogModule } from '@angular/cdk/dialog';
+import { OverlayModule } from '@angular/cdk/overlay';
+import { catchError, map, Observable, of, shareReplay, startWith } from 'rxjs';
+import { GithubService } from '../../../core/services/github.service';
+import { CommitDialogComponent, CommitDialogData } from './commit-dialog.component';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -31,7 +37,7 @@ function emptyColumnForm(): ColumnForm {
 @Component({
   selector: 'app-board-view',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable, BoardPanDirective],
+  imports: [CommonModule, RouterLink, FormsModule, CdkMenuModule, OverlayModule, DialogModule, CdkDropListGroup, CdkDropList, CdkDrag, CdkScrollable, BoardPanDirective],
   templateUrl: './board-view.component.html',
   styleUrl: './board-view.component.scss'
 })
@@ -63,6 +69,39 @@ export class BoardViewComponent implements OnInit {
   readonly columnRoles: ColumnRole[] = ['NONE', 'BACKLOG', 'TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE'];
 
   private boardId!: number;
+  private readonly dialog = inject(Dialog);
+  private readonly github = inject(GithubService);
+  private commitSetting?: Observable<string>;
+  helpOpen = false;
+  linkStatus = '';
+
+  generate(task: TaskSummaryResponse, role: ColumnRole, mode: CommitDialogData['mode'], trigger: HTMLElement) {
+    const board = this.board!;
+    let setting = of('');
+    if (board.githubRepoName && !board.githubReauthRequired) {
+      this.commitSetting ??= this.github.settings(board.id).pipe(
+        map(settings => settings.moveOnCommit ? '' : 'Mover ao receber commit está desligado.'),
+        catchError(() => of('Não foi possível verificar a movimentação por commit.')),
+        startWith('Consultando movimentação por commit…'),
+        shareReplay(1)
+      );
+      setting = this.commitSetting;
+    }
+    this.dialog.open(CommitDialogComponent, {
+      data: { board, task, role, mode, setting } satisfies CommitDialogData,
+      ariaLabelledBy: 'commit-dialog-title', restoreFocus: trigger, maxWidth: '96vw'
+    });
+  }
+
+  async copyLink(id: number) {
+    const link = new URL(this.router.serializeUrl(this.router.createUrlTree(['/tasks', id])).slice(1), document.baseURI).href;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.linkStatus = 'Link copiado';
+    } catch {
+      window.prompt('Copie o link da tarefa', link);
+    }
+  }
 
   constructor(
     private boardService: BoardService,
@@ -205,8 +244,8 @@ export class BoardViewComponent implements OnInit {
     if (event.target === event.currentTarget) this.goToTask(taskId);
   }
 
-  archiveTask(column: BoardColumnResponse, task: TaskSummaryResponse, event: Event): void {
-    event.stopPropagation();
+  archiveTask(column: BoardColumnResponse, task: TaskSummaryResponse, event?: Event): void {
+    event?.stopPropagation();
     if (!confirm(`Arquivar a tarefa "${task.title}"?`)) {
       return;
     }
