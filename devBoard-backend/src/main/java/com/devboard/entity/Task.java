@@ -82,7 +82,7 @@ public class Task {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
-    private Integer estimate;
+    private Integer estimate = 10;
 
     @Column(nullable = false)
     private Boolean archived = false;

@@ -85,7 +85,9 @@ public class TaskService {
         task.setCreator(creator);
         task.setCollaborators(resolveCollaborators(projectId, request.getCollaboratorIds()));
         task.setDueDate(request.getDueDate());
-        task.setEstimate(request.getEstimate());
+        if (request.getEstimate() != null) {
+            task.setEstimate(request.getEstimate());
+        }
         task.setPosition((int) taskRepository.countByColumnIdAndArchivedFalse(column.getId()));
 
         if (request.getGithubIssueId() != null) {

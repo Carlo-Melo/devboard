@@ -155,6 +155,7 @@ class TaskServiceTest {
         assertThat(saved.getPosition()).isEqualTo(2);
         assertThat(saved.getType()).isEqualTo(TaskType.OTHER);
         assertThat(saved.getPriority()).isEqualTo(TaskPriority.MEDIUM);
+        assertThat(saved.getEstimate()).isEqualTo(10);
 
         ArgumentCaptor<TaskActivityEvent> eventCaptor = ArgumentCaptor.forClass(TaskActivityEvent.class);
         verify(eventPublisher).publishEvent(eventCaptor.capture());
@@ -214,6 +215,7 @@ class TaskServiceTest {
 
         UpdateTaskRequest request = new UpdateTaskRequest();
         request.setTitle("Novo título");
+        request.setEstimate(existing.getEstimate());
 
         taskService.update(100L, request, 9L);
 
@@ -235,6 +237,7 @@ class TaskServiceTest {
         request.setTitle(existing.getTitle());
         request.setType(existing.getType());
         request.setPriority(existing.getPriority());
+        request.setEstimate(existing.getEstimate());
 
         taskService.update(100L, request, 9L);
 
@@ -253,6 +256,7 @@ class TaskServiceTest {
         request.setTitle(existing.getTitle());
         request.setType(existing.getType());
         request.setPriority(existing.getPriority());
+        request.setEstimate(existing.getEstimate());
         request.setAssigneeId(5L);
 
         taskService.update(100L, request, 9L);

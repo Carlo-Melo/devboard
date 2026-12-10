@@ -54,7 +54,7 @@ O tipo da tarefa é o que carrega essa distinção, e é ele que determina se re
 | criador | referência a usuário | obrigatório, imutável |
 | labels | lista | referências a labels do projeto |
 | prazo | data | opcional |
-| estimativa | numérico | opcional; pontos de história |
+| estimativa | numérico | opcional; pontos de história; padrão de 10 pontos na criação |
 | github issue id / url | numérico / URL | opcional; sempre pertencente ao repositório vinculado ao board |
 | github pr id / url / estado | numérico / URL / enum | opcional; sempre pertencente ao repositório vinculado ao board; estado: `OPEN` \| `MERGED` \| `CLOSED` |
 | branch | texto | opcional; nome da branch criada ou vinculada no repositório do board |
