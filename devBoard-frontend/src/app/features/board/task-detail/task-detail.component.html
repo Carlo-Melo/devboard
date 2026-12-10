@@ -37,30 +37,6 @@
             </div>
 
             <div class="field">
-              <label for="description">Descrição</label>
-              <div class="description-editor">
-                <div class="description-toolbar">
-                  <div class="description-modes" role="group" aria-label="Modo da descrição">
-                    <button type="button" class="btn-ghost" [attr.aria-pressed]="!isPreviewingDescription"
-                      (click)="isPreviewingDescription = false">Escrever</button>
-                    <button type="button" class="btn-ghost" [attr.aria-pressed]="isPreviewingDescription"
-                      (click)="isPreviewingDescription = true">Prévia</button>
-                  </div>
-                  <input #markdownFile type="file" accept=".md" hidden (change)="importMarkdown(markdownFile)" />
-                  <button type="button" class="btn-ghost" [disabled]="isImportingMarkdown"
-                    (click)="markdownFile.click()">Importar .md</button>
-                </div>
-                <textarea id="description" [hidden]="isPreviewingDescription" rows="6"
-                  placeholder="Escreva ou cole sua descrição em Markdown…" [(ngModel)]="editForm.description"></textarea>
-                <div class="description-preview" role="region" aria-label="Prévia da descrição" *ngIf="isPreviewingDescription">
-                  <app-markdown-preview *ngIf="editForm.description.trim(); else emptyPreview" [source]="editForm.description" />
-                  <ng-template #emptyPreview><p class="task-description-empty">Sem descrição para visualizar.</p></ng-template>
-                </div>
-              </div>
-              <p class="field-error" role="alert" *ngIf="markdownError">{{ markdownError }}</p>
-            </div>
-
-            <div class="field">
               <span id="priority-label" class="task-field-label">Prioridade</span>
               <div class="priority-options" role="group" aria-labelledby="priority-label">
                 <button type="button" *ngFor="let priority of priorities" class="pill priority-option"
@@ -131,6 +107,33 @@
             <div class="form-actions">
               <button class="btn-primary" [disabled]="isSaving || isImportingMarkdown || !hasValidEstimate" (click)="saveEdit()">Salvar</button>
               <button class="btn-ghost" [disabled]="isSaving" (click)="resetEditForm()">Desfazer alterações</button>
+            </div>
+            <div class="field description-field">
+              <label for="description">Descrição</label>
+              <div class="description-editor">
+                <div class="description-toolbar">
+                  <button type="button" class="btn-ghost description-icon markdown-toggle"
+                    aria-label="Prévia Markdown" [attr.aria-pressed]="isPreviewingDescription"
+                    [title]="isPreviewingDescription ? 'Editar Markdown' : 'Mostrar prévia'"
+                    (click)="isPreviewingDescription = !isPreviewingDescription">
+                    <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24"
+                      fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="1.5" y="5" width="21" height="14" rx="2" />
+                      <path d="M5 15V9l3 3 3-3v6m3-2 2.5 2.5L19 13m-2.5 2.5v-7" />
+                    </svg>
+                  </button>
+                  <input #markdownFile type="file" accept=".md" hidden (change)="importMarkdown(markdownFile)" />
+                  <button type="button" class="btn-ghost" [disabled]="isImportingMarkdown"
+                    (click)="markdownFile.click()">Importar .md</button>
+                </div>
+                <textarea id="description" [hidden]="isPreviewingDescription" rows="6"
+                  placeholder="Escreva ou cole sua descrição em Markdown…" [(ngModel)]="editForm.description"></textarea>
+                <div class="description-preview" role="region" aria-label="Prévia da descrição" *ngIf="isPreviewingDescription">
+                  <app-markdown-preview *ngIf="editForm.description.trim(); else emptyPreview" [source]="editForm.description" />
+                  <ng-template #emptyPreview><p class="task-description-empty">Sem descrição. Use o botão Markdown para escrever.</p></ng-template>
+                </div>
+              </div>
+              <p class="field-error" role="alert" *ngIf="markdownError">{{ markdownError }}</p>
             </div>
           </div>
 

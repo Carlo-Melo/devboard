@@ -44,7 +44,7 @@ export class TaskDetailComponent implements OnInit {
 
   isSaving = false;
   editForm: TaskEditForm = this.emptyForm();
-  isPreviewingDescription = false;
+  isPreviewingDescription = true;
   isImportingMarkdown = false;
   markdownError: string | null = null;
 
@@ -167,7 +167,7 @@ export class TaskDetailComponent implements OnInit {
     if (!this.task) {
       return;
     }
-    this.isPreviewingDescription = false;
+    this.isPreviewingDescription = true;
     this.markdownError = null;
     this.editForm = {
       title: this.task.title,
@@ -202,7 +202,6 @@ export class TaskDetailComponent implements OnInit {
         draft.description = draft.description.trim()
           ? draft.description + '\n\n' + source
           : source;
-        this.isPreviewingDescription = false;
       }
     } catch {
       if (this.editForm === draft) {

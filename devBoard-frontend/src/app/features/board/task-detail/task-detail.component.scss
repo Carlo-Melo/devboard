@@ -97,6 +97,10 @@
   border-radius: var(--radius-md);
 }
 
+.field.description-field {
+  margin: var(--space-5) 0 0;
+}
+
 .description-toolbar {
   display: flex;
   align-items: center;
@@ -107,15 +111,17 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.description-modes {
-  display: flex;
-  gap: var(--space-1);
+.description-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--color-text-primary);
+}
 
-  button[aria-pressed='true'] {
-    background: var(--color-surface-hover);
-    box-shadow: inset 0 -2px var(--color-primary-500);
-    color: var(--color-text-primary);
-  }
+.markdown-toggle[aria-pressed='false'] svg {
+  opacity: 0.55;
 }
 
 .field .description-editor textarea {

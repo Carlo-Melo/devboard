@@ -106,21 +106,28 @@ describe('TaskDetailComponent', () => {
     expect(fixture.componentInstance.task?.githubIssueCreationStatus).toBe('LINKED');
   });
 
-  it('renderiza a prévia da descrição e conserva a fonte para continuar editando', () => {
+  it('abre a prévia por padrão e permite alternar para o Markdown puro', () => {
     const markdown = '## Plano\n\n- **Primeiro passo**';
     taskServiceSpy.getById.and.returnValue(of(taskResponse({ description: markdown })));
     const fixture = createComponent();
     const page: HTMLElement = fixture.nativeElement;
-    const modeButtons = page.querySelectorAll<HTMLButtonElement>('.description-modes button');
+    const toggle = page.querySelector<HTMLButtonElement>('.markdown-toggle')!;
+    const textarea = page.querySelector<HTMLTextAreaElement>('#description')!;
 
-    modeButtons[1].click();
-    fixture.detectChanges();
-
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(textarea.hidden).toBeTrue();
     expect(page.querySelector('.description-preview h2')?.textContent).toBe('Plano');
     expect(page.querySelector('.description-preview li strong')?.textContent).toBe('Primeiro passo');
-    modeButtons[0].click();
+
+    toggle.click();
     fixture.detectChanges();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(textarea.hidden).toBeFalse();
     expect(fixture.componentInstance.editForm.description).toBe(markdown);
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.description-preview h2')?.textContent).toBe('Plano');
   });
 
   it('shows commit details and a safe GitHub link in the history', () => {
