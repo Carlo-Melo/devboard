@@ -11,6 +11,7 @@ import { ProjectRole } from '../../../core/models/project.models';
 import { UserResponse } from '../../../core/models/auth.models';
 import { ApiError } from '../../../core/models/api-error.model';
 import { PRIORITY_LABELS, PRIORITY_PILL_CLASSES, TYPE_LABELS } from '../../../shared/constants/task-labels';
+import { MarkdownPreviewComponent } from '../../../shared/components/markdown-preview/markdown-preview.component';
 
 interface TaskEditForm {
   title: string;
@@ -26,7 +27,7 @@ interface TaskEditForm {
 @Component({
   selector: 'app-task-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule, MarkdownPreviewComponent],
   templateUrl: './task-detail.component.html',
   styleUrl: './task-detail.component.scss'
 })
@@ -42,6 +43,9 @@ export class TaskDetailComponent implements OnInit {
 
   isSaving = false;
   editForm: TaskEditForm = this.emptyForm();
+  isPreviewingDescription = false;
+  isImportingMarkdown = false;
+  markdownError: string | null = null;
 
   newCommentContent = '';
   isSubmittingComment = false;
@@ -132,6 +136,8 @@ export class TaskDetailComponent implements OnInit {
     if (!this.task) {
       return;
     }
+    this.isPreviewingDescription = false;
+    this.markdownError = null;
     this.editForm = {
       title: this.task.title,
       description: this.task.description ?? '',
@@ -144,6 +150,38 @@ export class TaskDetailComponent implements OnInit {
     };
   }
 
+  async importMarkdown(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.isImportingMarkdown) {
+      return;
+    }
+
+    this.markdownError = null;
+    if (!file.name.toLowerCase().endsWith('.md')) {
+      this.markdownError = 'Selecione um arquivo .md.';
+      return;
+    }
+
+    const draft = this.editForm;
+    this.isImportingMarkdown = true;
+    try {
+      const source = await file.text();
+      if (this.editForm === draft && source.trim()) {
+        draft.description = draft.description.trim()
+          ? draft.description + '\n\n' + source
+          : source;
+        this.isPreviewingDescription = false;
+      }
+    } catch {
+      if (this.editForm === draft) {
+        this.markdownError = 'Não foi possível ler o arquivo Markdown.';
+      }
+    } finally {
+      this.isImportingMarkdown = false;
+    }
+  }
+
   toggleCollaborator(userId: number): void {
     const index = this.editForm.collaboratorIds.indexOf(userId);
     if (index === -1) {
@@ -154,7 +192,7 @@ export class TaskDetailComponent implements OnInit {
   }
 
   saveEdit(): void {
-    if (!this.task || !this.canEdit || this.isSaving || this.editForm.title.trim().length < 3) {
+    if (!this.task || !this.canEdit || this.isSaving || this.isImportingMarkdown || this.editForm.title.trim().length < 3) {
       return;
     }
 

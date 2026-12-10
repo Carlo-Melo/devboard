@@ -94,6 +94,23 @@ describe('TaskDetailComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Tentar novamente');
   });
 
+  it('renderiza a prévia da descrição e conserva a fonte para continuar editando', () => {
+    const markdown = '## Plano\n\n- **Primeiro passo**';
+    taskServiceSpy.getById.and.returnValue(of(taskResponse({ description: markdown })));
+    const fixture = createComponent();
+    const page: HTMLElement = fixture.nativeElement;
+    const modeButtons = page.querySelectorAll<HTMLButtonElement>('.description-modes button');
+
+    modeButtons[1].click();
+    fixture.detectChanges();
+
+    expect(page.querySelector('.description-preview h2')?.textContent).toBe('Plano');
+    expect(page.querySelector('.description-preview li strong')?.textContent).toBe('Primeiro passo');
+    modeButtons[0].click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.editForm.description).toBe(markdown);
+  });
+
   it('shows commit details and a safe GitHub link in the history', () => {
     taskServiceSpy.getById.and.returnValue(of(taskResponse({ activities: [{
       id: 1, taskId: 42, type: 'COMMIT_RECEIVED', description: 'Commit recebido', createdAt: new Date().toISOString(),
