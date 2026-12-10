@@ -24,13 +24,13 @@ O tipo da tarefa é o que carrega essa distinção, e é ele que determina se re
 - Responsável principal e co-responsáveis
 - Prioridade, labels, prazo e estimativa
 - Comentários com menções
+- Anexos de arquivo na tarefa
 - Histórico de atividades da tarefa
 - Vínculo com issue e PR do GitHub
 - Criação de branch a partir da tarefa
 
 ### Fora do escopo da versão 1.0.0
 - Subtarefas e dependências entre tarefas
-- Anexos de arquivo (evolução posterior)
 - Recorrência
 - Controle de tempo trabalhado
 
@@ -231,6 +231,19 @@ Todos os endpoints desta seção retornam `400` se o board da tarefa não tiver 
 
 ---
 
+### 4.10 Anexos da tarefa
+
+- `GET /api/tasks/{taskId}/attachments` — lista os nomes, identificadores, tamanhos em bytes e datas de envio, sem o conteúdo dos arquivos.
+- `POST /api/tasks/{taskId}/attachments` — recebe um arquivo no campo `file` de um formulário multipart e retorna `201` com os metadados. A tarefa admite até 20 anexos, com 10 MB por arquivo.
+- `GET /api/tasks/{taskId}/attachments/{attachmentId}` — baixa o arquivo.
+- `DELETE /api/tasks/{taskId}/attachments/{attachmentId}` — remove o arquivo e retorna `204`.
+
+A listagem e o download seguem as permissões de leitura da tarefa. O envio e a remoção seguem as permissões de edição e exigem uma tarefa ativa. Arquivos vazios são rejeitados com `400`. Exceder o tamanho permitido retorna `413` e atingir o total de anexos retorna `409`.
+
+Na tela de detalhes, a descrição aparece após os campos e as ações da tarefa. Ela abre em prévia Markdown, com os anexos acima do texto. O ícone Markdown alterna a prévia e o texto-fonte. Pela tela, arquivos `.md` entram no rascunho da descrição e os demais arquivos são salvos como anexos.
+
+---
+
 ## 5. FLUXOS
 
 ### 5.1 Tarefa de desenvolvimento, do início ao fim
@@ -297,6 +310,8 @@ Este fluxo é deliberadamente idêntico ao anterior do ponto de vista do quadro 
 - [ ] Viewer consegue comentar mas não consegue criar nem mover tarefas
 - [ ] Developer não consegue arquivar tarefa de outro membro
 - [ ] Arquivar tarefa preserva o histórico e não altera a issue no GitHub
+- [ ] Reabrir a tarefa mostra os anexos antes da prévia Markdown, após os controles da tarefa
+- [ ] Quem pode editar consegue anexar e remover arquivos, e quem pode visualizar consegue baixá-los
 
 ---
 

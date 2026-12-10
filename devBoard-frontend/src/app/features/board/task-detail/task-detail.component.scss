@@ -124,6 +124,58 @@
   opacity: 0.55;
 }
 
+.task-attachments {
+  padding: var(--space-3) 0;
+
+  h3 { @include text-label; margin: 0 0 var(--space-2); }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+  }
+}
+
+.description-editor .task-attachments {
+  padding-inline: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.attachment-download {
+  min-width: 0;
+  gap: var(--space-2);
+  color: var(--color-text-primary);
+  text-align: start;
+
+  span { overflow-wrap: anywhere; }
+  svg, small { flex-shrink: 0; }
+  small { color: var(--color-text-secondary); }
+}
+
+.attachment-remove {
+  flex-shrink: 0;
+  min-width: 32px;
+  padding-inline: var(--space-2);
+}
+
+.attachment-status {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
 .field .description-editor textarea {
   min-height: 150px;
   border: 0;

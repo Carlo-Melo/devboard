@@ -7,7 +7,7 @@ import { TaskService } from '../../../core/services/task.service';
 import { ProjectService } from '../../../core/services/project.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { GithubService } from '../../../core/services/github.service';
-import { ActivityResponse, CommentResponse, TaskPriority, TaskResponse, TaskType } from '../../../core/models/task.models';
+import { ActivityResponse, CommentResponse, TaskAttachmentResponse, TaskPriority, TaskResponse, TaskType } from '../../../core/models/task.models';
 import { ProjectRole } from '../../../core/models/project.models';
 import { UserResponse } from '../../../core/models/auth.models';
 import { ApiError } from '../../../core/models/api-error.model';
@@ -48,12 +48,19 @@ export class TaskDetailComponent implements OnInit {
   isImportingMarkdown = false;
   markdownError: string | null = null;
 
+  attachments: TaskAttachmentResponse[] = [];
+  isLoadingAttachments = false;
+  isUploadingAttachment = false;
+  deletingAttachmentId: number | null = null;
+  attachmentError: string | null = null;
+
   isRefreshingIssue = false;
   issueError: string | null = null;
 
   readonly priorities: TaskPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
   readonly maxEstimate = 2_147_483_647;
 
+  private readonly maxAttachmentSizeBytes = 10 * 1024 * 1024;
   newCommentContent = '';
   isSubmittingComment = false;
 
@@ -92,6 +99,7 @@ export class TaskDetailComponent implements OnInit {
         this.task = task;
         this.resetEditForm();
         this.isLoading = false;
+        this.loadAttachments();
         this.projectService.getById(task.projectId).subscribe({
           next: (project) => {
             this.projectUsers = [project.owner, ...project.members.map(member => member.user)]
@@ -181,19 +189,22 @@ export class TaskDetailComponent implements OnInit {
     };
   }
 
-  async importMarkdown(input: HTMLInputElement): Promise<void> {
+  selectFile(input: HTMLInputElement): void {
     const file = input.files?.[0];
     input.value = '';
-    if (!file || this.isImportingMarkdown) {
+    if (!file || !this.canEdit || this.isImportingMarkdown || this.isUploadingAttachment) {
       return;
     }
 
     this.markdownError = null;
-    if (!file.name.toLowerCase().endsWith('.md')) {
-      this.markdownError = 'Selecione um arquivo .md.';
-      return;
+    if (file.name.toLowerCase().endsWith('.md')) {
+      void this.importMarkdown(file);
+    } else {
+      this.uploadAttachment(file);
     }
+  }
 
+  private async importMarkdown(file: File): Promise<void> {
     const draft = this.editForm;
     this.isImportingMarkdown = true;
     try {
@@ -210,6 +221,62 @@ export class TaskDetailComponent implements OnInit {
     } finally {
       this.isImportingMarkdown = false;
     }
+  }
+
+  private loadAttachments(): void {
+    this.isLoadingAttachments = true;
+    this.attachmentError = null;
+    this.taskService.listAttachments(this.taskId)
+      .pipe(finalize(() => (this.isLoadingAttachments = false)))
+      .subscribe({
+        next: (attachments) => (this.attachments = attachments),
+        error: (err: ApiError) => (this.attachmentError = err.message)
+      });
+  }
+
+  private uploadAttachment(file: File): void {
+    this.attachmentError = null;
+    if (file.size === 0 || file.size > this.maxAttachmentSizeBytes) {
+      this.attachmentError = 'O anexo deve ter conteúdo e no máximo 10 MB.';
+      return;
+    }
+    this.isUploadingAttachment = true;
+    this.taskService.uploadAttachment(this.taskId, file)
+      .pipe(finalize(() => (this.isUploadingAttachment = false)))
+      .subscribe({
+        next: (attachment) => (this.attachments = [...this.attachments, attachment]),
+        error: (err: ApiError) => (this.attachmentError = err.message)
+      });
+  }
+
+  downloadAttachment(attachment: TaskAttachmentResponse): void {
+    this.attachmentError = null;
+    this.taskService.downloadAttachment(this.taskId, attachment.id).subscribe({
+      next: (file) => {
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = attachment.filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: (err: ApiError) => (this.attachmentError = err.message)
+    });
+  }
+
+  deleteAttachment(attachment: TaskAttachmentResponse): void {
+    if (!this.canEdit || this.deletingAttachmentId !== null || !confirm(`Remover o anexo "${attachment.filename}"?`)) {
+      return;
+    }
+
+    this.attachmentError = null;
+    this.deletingAttachmentId = attachment.id;
+    this.taskService.deleteAttachment(this.taskId, attachment.id)
+      .pipe(finalize(() => (this.deletingAttachmentId = null)))
+      .subscribe({
+        next: () => (this.attachments = this.attachments.filter(({ id }) => id !== attachment.id)),
+        error: (err: ApiError) => (this.attachmentError = err.message)
+      });
   }
 
   get hasValidEstimate(): boolean {

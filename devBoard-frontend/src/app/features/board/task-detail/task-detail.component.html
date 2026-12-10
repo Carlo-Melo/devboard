@@ -21,11 +21,41 @@
         <button type="button" class="btn-ghost archive-task" *ngIf="canEdit" [disabled]="isArchiving" (click)="archive()">Arquivar</button>
       </header>
 
+      <ng-template #taskAttachments>
+        <section class="task-attachments" aria-label="Anexos" *ngIf="attachments.length || isLoadingAttachments || isUploadingAttachment || attachmentError">
+          <h3 *ngIf="attachments.length">Anexos</h3>
+          <ul *ngIf="attachments.length">
+            <li *ngFor="let attachment of attachments">
+              <button type="button" class="btn-ghost attachment-download" (click)="downloadAttachment(attachment)">
+                <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" />
+                </svg>
+                <span>{{ attachment.filename }}</span>
+                <small>{{ attachment.sizeBytes / 1024 | number:'1.0-1' }} KB</small>
+              </button>
+              <button type="button" class="btn-ghost attachment-remove" *ngIf="canEdit"
+                [disabled]="deletingAttachmentId !== null" [attr.aria-label]="'Remover anexo ' + attachment.filename"
+                title="Remover anexo" (click)="deleteAttachment(attachment)">
+                <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24"
+                  fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </li>
+          </ul>
+          <p class="attachment-status" role="status" *ngIf="isLoadingAttachments">Carregando anexos…</p>
+          <p class="attachment-status" role="status" *ngIf="isUploadingAttachment">Enviando anexo…</p>
+          <p class="field-error" role="alert" *ngIf="attachmentError">{{ attachmentError }}</p>
+        </section>
+      </ng-template>
+
       <div class="detail-grid">
         <div class="detail-main">
 
           <div class="card" *ngIf="!canEdit">
             <h2 class="card-heading">Sobre esta tarefa</h2>
+            <ng-container *ngTemplateOutlet="taskAttachments"></ng-container>
             <app-markdown-preview *ngIf="task.description as description" [source]="description" />
             <p class="task-description-empty" *ngIf="!task.description">Sem descrição.</p>
           </div>
@@ -108,6 +138,7 @@
               <button class="btn-primary" [disabled]="isSaving || isImportingMarkdown || !hasValidEstimate" (click)="saveEdit()">Salvar</button>
               <button class="btn-ghost" [disabled]="isSaving" (click)="resetEditForm()">Desfazer alterações</button>
             </div>
+
             <div class="field description-field">
               <label for="description">Descrição</label>
               <div class="description-editor">
@@ -122,10 +153,18 @@
                       <path d="M5 15V9l3 3 3-3v6m3-2 2.5 2.5L19 13m-2.5 2.5v-7" />
                     </svg>
                   </button>
-                  <input #markdownFile type="file" accept=".md" hidden (change)="importMarkdown(markdownFile)" />
-                  <button type="button" class="btn-ghost" [disabled]="isImportingMarkdown"
-                    (click)="markdownFile.click()">Importar .md</button>
+                  <input #taskFile type="file" hidden (change)="selectFile(taskFile)" />
+                  <button type="button" class="btn-ghost description-icon"
+                    aria-label="Enviar arquivo" title="Importar .md ou adicionar anexo"
+                    [disabled]="isImportingMarkdown || isUploadingAttachment || isLoadingAttachments"
+                    (click)="taskFile.click()">
+                    <svg aria-hidden="true" focusable="false" width="21" height="21" viewBox="0 0 24 24"
+                      fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4" />
+                    </svg>
+                  </button>
                 </div>
+                <ng-container *ngTemplateOutlet="taskAttachments"></ng-container>
                 <textarea id="description" [hidden]="isPreviewingDescription" rows="6"
                   placeholder="Escreva ou cole sua descrição em Markdown…" [(ngModel)]="editForm.description"></textarea>
                 <div class="description-preview" role="region" aria-label="Prévia da descrição" *ngIf="isPreviewingDescription">

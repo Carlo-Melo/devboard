@@ -7,6 +7,7 @@ import {
   CreateCommentRequest,
   CreateTaskRequest,
   MoveTaskRequest,
+  TaskAttachmentResponse,
   TaskActivityType,
   TaskResponse,
   UpdateCommentRequest,
@@ -40,6 +41,24 @@ export class TaskService {
 
   archive(taskId: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/tasks/${taskId}`);
+  }
+
+  listAttachments(taskId: number): Observable<TaskAttachmentResponse[]> {
+    return this.http.get<TaskAttachmentResponse[]>(`${this.apiUrl}/tasks/${taskId}/attachments`);
+  }
+
+  uploadAttachment(taskId: number, file: File): Observable<TaskAttachmentResponse> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<TaskAttachmentResponse>(`${this.apiUrl}/tasks/${taskId}/attachments`, form);
+  }
+
+  downloadAttachment(taskId: number, attachmentId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/tasks/${taskId}/attachments/${attachmentId}`, { responseType: 'blob' });
+  }
+
+  deleteAttachment(taskId: number, attachmentId: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/tasks/${taskId}/attachments/${attachmentId}`);
   }
 
   createComment(taskId: number, request: CreateCommentRequest): Observable<CommentResponse> {
