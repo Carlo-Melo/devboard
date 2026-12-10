@@ -27,7 +27,11 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"github.webhook-secret=test-webhook-secret", "logging.level.org.hibernate.SQL=WARN"})
+@SpringBootTest(properties = {
+        "github.webhook-secret=test-webhook-secret",
+        "logging.level.org.hibernate.SQL=WARN",
+        "app.github.cleanup-enabled=false"
+})
 @AutoConfigureMockMvc
 @Transactional
 class BoardArchiveIntegrationTest {
@@ -71,7 +75,6 @@ class BoardArchiveIntegrationTest {
         TaskActivity activity = new TaskActivity(); activity.setTask(task); activity.setType(TaskActivityType.CREATED); activity.setDescription("Histórico preservado"); activities.saveAndFlush(activity);
         TaskComment comment = new TaskComment(); comment.setTask(task); comment.setAuthor(owner); comment.setContent("Comentário preservado"); comments.saveAndFlush(comment);
         repoId = 900000L + boardId;
-        when(client.repository("fake-test-token", repoId)).thenReturn(new GithubRepositoryClient.RepositoryData(repoId, "org", "repo", "org/repo", null, "https://github.com/org/repo", "main", true, false));
     }
 
     User user() {
@@ -81,7 +84,15 @@ class BoardArchiveIntegrationTest {
         User user = user(); ProjectMember member = new ProjectMember(); member.setProject(boards.findById(boardId).orElseThrow().getProject()); member.setUser(user); member.setRole(role); members.saveAndFlush(member); return user;
     }
     String token(User user) { return "Bearer " + jwt.generateToken(user); }
-    void link(Long id) { LinkGithubRequest request = new LinkGithubRequest(); request.setGithubRepoId(repoId); github.link(id, request, owner.getId()); }
+    void link(Long id) {
+        var repository = new GithubRepositoryClient.RepositoryData(
+                repoId, "org", "repo", "org/repo", null, "https://github.com/org/repo", "main", true, false);
+        doReturn(repository).when(client).repository(owner.getGithubToken(), repoId);
+
+        LinkGithubRequest request = new LinkGithubRequest();
+        request.setGithubRepoId(repoId);
+        github.link(id, request, owner.getId());
+    }
 
     @Test void archiveRestore_devePreservarDadosEExcluirDasConsultasAtivas() throws Exception {
         link(boardId);

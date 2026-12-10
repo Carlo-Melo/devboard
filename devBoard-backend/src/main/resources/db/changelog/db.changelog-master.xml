@@ -28,4 +28,5 @@
     <include file="db/changelog/V20__github_issue_state.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/V21__issue_creation_retry.sql" relativeToChangelogFile="false"/>
     <include file="db/changelog/V22__issue_creation_origin.sql" relativeToChangelogFile="false"/>
+    <include file="db/changelog/V23__task_attachments.sql" relativeToChangelogFile="false"/>
 </databaseChangeLog>

@@ -21,6 +21,11 @@ spring:
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.xml
 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
   mail:
     host: ${MAIL_HOST:}
     port: ${MAIL_PORT:587}

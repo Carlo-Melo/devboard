@@ -68,6 +68,13 @@ export interface UpdateTaskRequest {
   estimate?: number;
 }
 
+export interface TaskAttachmentResponse {
+  id: number;
+  filename: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
 export interface MoveTaskRequest {
   columnId: number;
   position: number;

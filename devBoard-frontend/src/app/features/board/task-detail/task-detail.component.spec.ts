@@ -44,8 +44,9 @@ describe('TaskDetailComponent', () => {
 
   beforeEach(async () => {
     taskServiceSpy = jasmine.createSpyObj('TaskService', [
-      'getById', 'update', 'archive', 'createComment', 'updateComment', 'deleteComment'
+      'getById', 'update', 'archive', 'createComment', 'updateComment', 'deleteComment', 'listAttachments'
     ]);
+    taskServiceSpy.listAttachments.and.returnValue(of([]));
     projectServiceSpy = jasmine.createSpyObj('ProjectService', ['getById']);
     authServiceSpy = jasmine.createSpyObj('AuthService', ['getMe']);
     authServiceSpy.getMe.and.returnValue(of(currentUser));
@@ -106,21 +107,43 @@ describe('TaskDetailComponent', () => {
     expect(fixture.componentInstance.task?.githubIssueCreationStatus).toBe('LINKED');
   });
 
-  it('renderiza a prévia da descrição e conserva a fonte para continuar editando', () => {
+  it('abre a prévia por padrão e permite alternar para o Markdown puro', () => {
     const markdown = '## Plano\n\n- **Primeiro passo**';
     taskServiceSpy.getById.and.returnValue(of(taskResponse({ description: markdown })));
     const fixture = createComponent();
     const page: HTMLElement = fixture.nativeElement;
-    const modeButtons = page.querySelectorAll<HTMLButtonElement>('.description-modes button');
+    const toggle = page.querySelector<HTMLButtonElement>('.markdown-toggle')!;
+    const textarea = page.querySelector<HTMLTextAreaElement>('#description')!;
 
-    modeButtons[1].click();
-    fixture.detectChanges();
-
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(textarea.hidden).toBeTrue();
     expect(page.querySelector('.description-preview h2')?.textContent).toBe('Plano');
     expect(page.querySelector('.description-preview li strong')?.textContent).toBe('Primeiro passo');
-    modeButtons[0].click();
+
+    toggle.click();
     fixture.detectChanges();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(textarea.hidden).toBeFalse();
     expect(fixture.componentInstance.editForm.description).toBe(markdown);
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.description-preview h2')?.textContent).toBe('Plano');
+  });
+
+  it('mostra as ações da tarefa antes da descrição e os anexos antes do texto', () => {
+    taskServiceSpy.getById.and.returnValue(of(taskResponse({ description: '## Plano' })));
+    taskServiceSpy.listAttachments.and.returnValue(of([
+      { id: 3, filename: 'relatório.pdf', sizeBytes: 2048, createdAt: '2026-01-01T00:00:00Z' }
+    ]));
+    const page: HTMLElement = createComponent().nativeElement;
+    const actions = page.querySelector('.task-edit-form .form-actions')!;
+    const attachments = page.querySelector('.task-attachments')!;
+    const preview = page.querySelector('.description-preview')!;
+
+    expect(attachments.textContent).toContain('relatório.pdf');
+    expect(actions.compareDocumentPosition(attachments) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(attachments.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows commit details and a safe GitHub link in the history', () => {
