@@ -1,0 +1,14 @@
+:host { display: block; }
+app-liquid-background { z-index: -2; opacity: .7; }
+.veil { position: fixed; inset: 0; z-index: -1; background: color-mix(in srgb, var(--color-bg-shell) 65%, transparent); backdrop-filter: blur(8px); pointer-events: none; }
+section { position: relative; width: min(38rem, 92vw); max-height: 88dvh; overflow: auto; overflow-wrap: anywhere; padding: 24px; border: 1px solid var(--color-border); border-radius: 18px; background: var(--color-bg-shell); color: var(--color-text-primary); }
+h2 { margin: 0 32px 12px 0; }
+p { margin: 10px 0; }
+.close { float: right; border: 0; color: inherit; background: transparent; font-size: 24px; cursor: pointer; }
+textarea { display: block; width: 100%; min-height: 9rem; margin-top: 6px; font: 0.85rem monospace; color: inherit; background: var(--color-surface); }
+label { display: block; margin-top: 12px; }
+@media (max-width: 767px) {
+  section { padding: 16px; overscroll-behavior: contain; }
+  .close { min-width: 44px; min-height: 44px; }
+}
+[role=status] { margin-inline-start: 4px; }

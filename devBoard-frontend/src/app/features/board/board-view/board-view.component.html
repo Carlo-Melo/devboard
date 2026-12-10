@@ -23,6 +23,7 @@
         </div>
         <div class="topbar-actions">
           <span class="pill">▥ Quadro Kanban</span>
+          <div class="settings-actions">
           <a class="btn-secondary" [routerLink]="['/boards', board.id, 'settings']">
             <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
               <path d="M4 7h6m4 0h6M4 12h10m4 0h2M4 17h2m4 0h10" />
@@ -32,6 +33,13 @@
             </svg>
             Configurações do board
           </a>
+          <button class="info-trigger" #help cdkOverlayOrigin #origin="cdkOverlayOrigin" aria-label="Ajuda sobre movimentação por commit" [attr.aria-expanded]="helpOpen" (click)="helpOpen = !helpOpen">ⓘ</button>
+          </div>
+          <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin" [cdkConnectedOverlayOpen]="helpOpen" [cdkConnectedOverlayPush]="true" [cdkConnectedOverlayViewportMargin]="8"
+            (overlayOutsideClick)="!help.contains($any($event.target)) && (helpOpen = false)" (overlayKeydown)="$event.key === 'Escape' && (helpOpen = false)" (detach)="helpOpen = false">
+            <aside class="commit-help">Faça push ao repositório vinculado. Na mensagem, <code>#52</code> identifica a tarefa 52 do devBoard. A branch registrada ou no padrão <code>feature/task-52-...</code> tem prioridade. Com “Mover ao receber commit” ligado, um push comum leva tarefas de Backlog ou A fazer para Em andamento. Exemplo: <code>chore: registrar progresso #52</code>.</aside>
+          </ng-template>
+          <span role="status" class="cdk-visually-hidden">{{ linkStatus }}</span>
         </div>
       </div>
 
@@ -145,7 +153,18 @@
               <div class="task-card-top">
                 <span class="pill" [ngClass]="priorityClass(task.priority)">{{ priorityLabel(task.priority) }}</span>
                 <span class="pill pill-muted">{{ typeLabel(task.type) }}</span>
-                <button class="task-delete-btn" title="Arquivar tarefa" aria-label="Arquivar tarefa" (click)="archiveTask(column, task, $event)">&times;</button>
+                <button #trigger class="task-menu-trigger" [attr.aria-label]="'Ações da tarefa #' + task.id" [cdkMenuTriggerFor]="actions"
+                  (mousedown)="$event.stopPropagation()" (touchstart)="$event.stopPropagation()" (pointerdown)="$event.stopPropagation()"
+                  (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">•••</button>
+                <ng-template #actions>
+                  <div cdkMenu class="task-menu">
+                    <button cdkMenuItem (cdkMenuItemTriggered)="goToTask(task.id)"><span aria-hidden="true">↗</span>Abrir tarefa</button>
+                    <button cdkMenuItem (cdkMenuItemTriggered)="generate(task, column.role, 'command', trigger)"><span aria-hidden="true">›_</span>Gerar comando</button>
+                    <button cdkMenuItem (cdkMenuItemTriggered)="generate(task, column.role, 'prompt', trigger)"><span aria-hidden="true">✦</span>Commit com IA</button>
+                    <button cdkMenuItem (cdkMenuItemTriggered)="copyLink(task.id)"><span aria-hidden="true">↗</span>Copiar link da tarefa</button>
+                    <button cdkMenuItem class="archive-action" (cdkMenuItemTriggered)="archiveTask(column, task)"><span aria-hidden="true">▣</span>Arquivar</button>
+                  </div>
+                </ng-template>
               </div>
               <span class="task-number">#{{ task.id }}</span><p class="task-card-title">{{ task.title }}</p>
               <div class="task-card-footer" *ngIf="task.dueDate || task.commentCount || task.assignee">

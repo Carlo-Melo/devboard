@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { BoardViewComponent } from './board-view.component';
+import { GithubService } from '../../../core/services/github.service';
 import { BoardService } from '../../../core/services/board.service';
 import { TaskService } from '../../../core/services/task.service';
 import { BoardResponse } from '../../../core/models/board.models';
@@ -34,6 +35,7 @@ describe('BoardViewComponent', () => {
     await TestBed.configureTestingModule({
       imports: [BoardViewComponent],
       providers: [
+        { provide: GithubService, useValue: { settings: () => of({ moveOnCommit: true }) } },
         { provide: BoardService, useValue: boardServiceSpy },
         { provide: TaskService, useValue: taskServiceSpy },
         provideRouter([]),
@@ -47,6 +49,63 @@ describe('BoardViewComponent', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  it('opens both generators for the selected card and copies its branch and ID', async () => {
+    const board = boardResponse({ githubRepoOwner: 'equipe', githubRepoName: 'app', watchedBranches: ['work/tela-2'] });
+    board.columns[0].tasks = [18, 52].map(id => ({
+      id, title: 'Ajustar tela', branch: id === 52 ? 'work/tela' : undefined,
+      type: 'DEV', priority: 'LOW', commentCount: 0, labels: [], position: id
+    }));
+    boardServiceSpy.getById.and.returnValue(of(board));
+    const settings = spyOn(TestBed.inject(GithubService), 'settings').and.callThrough();
+    const copy = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+    const fixture = createComponent();
+    const navigate = spyOn(fixture.componentInstance, 'goToTask');
+    const trigger: HTMLButtonElement = fixture.nativeElement.querySelectorAll('.task-menu-trigger')[1];
+    for (const action of ['Gerar comando', 'Commit com IA']) {
+      trigger.click();
+      fixture.detectChanges();
+      const item = Array.from(document.querySelectorAll<HTMLButtonElement>('[cdkMenuItem]'))
+        .find(button => button.textContent?.includes(action));
+      item!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const dialog = document.querySelector<HTMLElement>('[role=dialog]')!;
+      const content = dialog.querySelector('textarea')!.value;
+      expect(dialog.textContent).toContain('Esta branch não é monitorada');
+      expect(dialog.textContent).toContain('Falta uma coluna');
+      expect(content).toContain('work/tela');
+      expect(content).toContain('#52');
+      expect(content).not.toContain('#18');
+      dialog.querySelector<HTMLButtonElement>('.btn-primary')!.click();
+      expect(copy).toHaveBeenCalledWith(content);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(dialog.textContent).toContain('Copiado');
+      dialog.querySelector<HTMLButtonElement>('[aria-label=Fechar]')!.click();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(trigger);
+    }
+    expect(settings).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+    const card = trigger.closest('.task-card')!;
+    card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(navigate).toHaveBeenCalledWith(52);
+  });
+
+  it('keeps commit help closed until activated and dismisses it on Escape', () => {
+    boardServiceSpy.getById.and.returnValue(of(boardResponse()));
+    const fixture = createComponent();
+    const help: HTMLButtonElement = fixture.nativeElement.querySelector('.info-trigger');
+    expect(document.querySelector('.commit-help')).toBeNull();
+    help.focus();
+    help.click();
+    fixture.detectChanges();
+    expect(document.querySelector('.commit-help')?.textContent).toContain('#52');
+    help.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(document.querySelector('.commit-help')).toBeNull();
+  });
 
   it('should load the board on init', () => {
     boardServiceSpy.getById.and.returnValue(of(boardResponse()));
@@ -229,14 +288,29 @@ describe('BoardViewComponent', () => {
     column.taskCount = 1;
     taskServiceSpy.archive.and.returnValue(of(undefined));
     spyOn(window, 'confirm').and.returnValue(true);
-    const event = new Event('click');
-    spyOn(event, 'stopPropagation');
-
-    fixture.componentInstance.archiveTask(column, task, event);
+    fixture.detectChanges();
+    const trigger = fixture.nativeElement.querySelector('.task-menu-trigger') as HTMLButtonElement;
+    const card = trigger.closest('.task-card')!;
+    const pressed = jasmine.createSpy('card mousedown');
+    card.addEventListener('mousedown', pressed);
+    trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(pressed).not.toHaveBeenCalled();
+    const rect = card.getBoundingClientRect();
+    card.dispatchEvent(new MouseEvent('mousedown', {
+      bubbles: true, button: 0, buttons: 1, detail: 1, clientX: rect.left + 4, clientY: rect.top + 4
+    }));
+    document.dispatchEvent(new MouseEvent('mousemove', {
+      bubbles: true, buttons: 1, clientX: rect.left + 24, clientY: rect.top + 4
+    }));
+    expect(document.querySelector('.cdk-drag-preview')).not.toBeNull();
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    trigger.click();
+    fixture.detectChanges();
+    document.querySelector<HTMLButtonElement>('.archive-action')!.click();
 
     expect(taskServiceSpy.archive).toHaveBeenCalledWith(99);
     expect(column.tasks).not.toContain(task);
     expect(column.taskCount).toBe(0);
-    expect(event.stopPropagation).toHaveBeenCalled();
+    expect(window.confirm).toHaveBeenCalled();
   });
 });
