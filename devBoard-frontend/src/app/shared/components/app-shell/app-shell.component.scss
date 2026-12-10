@@ -40,6 +40,8 @@ main { flex: 1; min-width: 0; }
   .workspace { display: block; }
   .sidebar { position: fixed; width: 260px; transform: translateX(-100%); transition: transform var(--transition-base); }
   .sidebar.is-open { transform: translateX(0); }
+  .sidebar { max-width: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .account-popover { max-height: calc(100dvh - 80px); overflow-y: auto; }
   .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 29; border: 0; background: color-mix(in srgb, var(--color-bg-base) 80%, transparent); }
   .menu-toggle { display: inline-flex; }
   .workspace-topbar { height: 72px; padding: 0 16px; }
