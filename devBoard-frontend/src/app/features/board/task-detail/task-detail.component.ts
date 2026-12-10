@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { finalize, switchMap } from 'rxjs';
 import { TaskService } from '../../../core/services/task.service';
 import { ProjectService } from '../../../core/services/project.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -11,6 +12,7 @@ import { ProjectRole } from '../../../core/models/project.models';
 import { UserResponse } from '../../../core/models/auth.models';
 import { ApiError } from '../../../core/models/api-error.model';
 import { PRIORITY_LABELS, PRIORITY_PILL_CLASSES, TYPE_LABELS } from '../../../shared/constants/task-labels';
+import { MarkdownPreviewComponent } from '../../../shared/components/markdown-preview/markdown-preview.component';
 
 interface TaskEditForm {
   title: string;
@@ -26,7 +28,7 @@ interface TaskEditForm {
 @Component({
   selector: 'app-task-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule],
+  imports: [CommonModule, RouterLink, FormsModule, MarkdownPreviewComponent],
   templateUrl: './task-detail.component.html',
   styleUrl: './task-detail.component.scss'
 })
@@ -42,6 +44,15 @@ export class TaskDetailComponent implements OnInit {
 
   isSaving = false;
   editForm: TaskEditForm = this.emptyForm();
+  isPreviewingDescription = false;
+  isImportingMarkdown = false;
+  markdownError: string | null = null;
+
+  isRefreshingIssue = false;
+  issueError: string | null = null;
+
+  readonly priorities: TaskPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
+  readonly maxEstimate = 2_147_483_647;
 
   newCommentContent = '';
   isSubmittingComment = false;
@@ -111,9 +122,33 @@ export class TaskDetailComponent implements OnInit {
         this.task.assignee?.id === this.currentUserId)));
   }
 
-  retryIssue(): void {
-    if (!this.task || !this.canRetryIssue) return;
-    this.github.createIssue(this.task.id).subscribe({ next: () => this.load(), error: (err: ApiError) => this.errorMessage = err.message });
+  refreshIssue(retry = false): void {
+    if (!this.task || this.isRefreshingIssue || (retry && !this.canRetryIssue)) {
+      return;
+    }
+
+    this.issueError = null;
+    this.isRefreshingIssue = true;
+    const taskId = this.task.id;
+    const refresh = this.taskService.getById(taskId);
+    const request = retry ? this.github.createIssue(taskId).pipe(switchMap(() => refresh)) : refresh;
+
+    request.pipe(finalize(() => (this.isRefreshingIssue = false))).subscribe({
+      next: (updated) => {
+        if (!this.task || this.task.id !== taskId) {
+          return;
+        }
+        this.task = {
+          ...this.task,
+          githubIssueCreationStatus: updated.githubIssueCreationStatus,
+          githubIssueCreationRepository: updated.githubIssueCreationRepository,
+          githubIssueNumber: updated.githubIssueNumber,
+          githubIssueUrl: updated.githubIssueUrl,
+          githubIssueState: updated.githubIssueState
+        };
+      },
+      error: (err: ApiError) => (this.issueError = err.message)
+    });
   }
 
   issueStatus(status: TaskResponse['githubIssueCreationStatus']): string {
@@ -132,6 +167,8 @@ export class TaskDetailComponent implements OnInit {
     if (!this.task) {
       return;
     }
+    this.isPreviewingDescription = false;
+    this.markdownError = null;
     this.editForm = {
       title: this.task.title,
       description: this.task.description ?? '',
@@ -144,6 +181,47 @@ export class TaskDetailComponent implements OnInit {
     };
   }
 
+  async importMarkdown(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.isImportingMarkdown) {
+      return;
+    }
+
+    this.markdownError = null;
+    if (!file.name.toLowerCase().endsWith('.md')) {
+      this.markdownError = 'Selecione um arquivo .md.';
+      return;
+    }
+
+    const draft = this.editForm;
+    this.isImportingMarkdown = true;
+    try {
+      const source = await file.text();
+      if (this.editForm === draft && source.trim()) {
+        draft.description = draft.description.trim()
+          ? draft.description + '\n\n' + source
+          : source;
+        this.isPreviewingDescription = false;
+      }
+    } catch {
+      if (this.editForm === draft) {
+        this.markdownError = 'Não foi possível ler o arquivo Markdown.';
+      }
+    } finally {
+      this.isImportingMarkdown = false;
+    }
+  }
+
+  get hasValidEstimate(): boolean {
+    const estimate = this.editForm.estimate;
+    return estimate === null || (Number.isInteger(estimate) && estimate >= 0 && estimate <= this.maxEstimate);
+  }
+
+  adjustEstimate(step: number): void {
+    this.editForm.estimate = Math.max(0, Math.min(this.maxEstimate, (this.editForm.estimate ?? 0) + step));
+  }
+
   toggleCollaborator(userId: number): void {
     const index = this.editForm.collaboratorIds.indexOf(userId);
     if (index === -1) {
@@ -154,7 +232,8 @@ export class TaskDetailComponent implements OnInit {
   }
 
   saveEdit(): void {
-    if (!this.task || !this.canEdit || this.isSaving || this.editForm.title.trim().length < 3) {
+    if (!this.task || !this.canEdit || this.isSaving || this.isImportingMarkdown ||
+        !this.hasValidEstimate || this.editForm.title.trim().length < 3) {
       return;
     }
 

@@ -6,50 +6,69 @@
     <div class="alert alert-error" role="alert" *ngIf="errorMessage">{{ errorMessage }} <a *ngIf="!task" routerLink="/projects/list">Ver meus projetos</a></div>
 
     <ng-container *ngIf="task && !isLoading">
-      <a [routerLink]="['/boards', task.boardId]" class="back-link">&larr; Voltar ao quadro</a>
-
-      <div class="detail-header">
-        <div>
-          <span class="eyebrow task-id">TAREFA #{{ task.id }}</span>
+      <header class="task-header">
+        <a [routerLink]="['/boards', task.boardId]" class="back-link">&larr; Voltar ao quadro</a>
+        <span class="task-id">#{{ task.id }}</span>
+        <div class="task-heading">
           <h1>{{ task.title }}</h1>
-          <div class="task-badges">
-            <span class="pill" [ngClass]="priorityClass(task.priority)">{{ priorityLabel(task.priority) }}</span>
-            <span class="pill pill-muted">{{ typeLabel(task.type) }}</span>
-            <span class="pill pill-muted">{{ task.columnName }}</span>
-            <span class="pill pill-danger" *ngIf="task.archived">Arquivada</span>
-          </div>
         </div>
-        <div class="detail-actions" *ngIf="!task.archived">
-          <button class="btn-danger" *ngIf="canEdit" [disabled]="isArchiving" (click)="archive()">Arquivar</button>
+        <div class="task-badges">
+          <span class="pill" [ngClass]="priorityClass(task.priority)">{{ priorityLabel(task.priority) }}</span>
+          <span class="pill pill-muted">{{ typeLabel(task.type) }}</span>
+          <span class="pill pill-muted">{{ task.columnName }}</span>
+          <span class="pill pill-danger" *ngIf="task.archived">Arquivada</span>
         </div>
-      </div>
+        <button type="button" class="btn-ghost archive-task" *ngIf="canEdit" [disabled]="isArchiving" (click)="archive()">Arquivar</button>
+      </header>
 
       <div class="detail-grid">
         <div class="detail-main">
 
-          <div class="card"><h2 class="card-heading">Issue GitHub</h2>
-            <p>{{ issueStatus(task.githubIssueCreationStatus) }}</p>
-            <p *ngIf="task.githubIssueCreationStatus === 'RECONCILIATION_REQUIRED' && task.githubIssueCreationRepository">Repositório de origem: {{ task.githubIssueCreationRepository }}</p>
-            <a *ngIf="task.githubIssueUrl" [href]="task.githubIssueUrl" target="_blank" rel="noopener noreferrer">Issue #{{ task.githubIssueNumber }}</a>
-            <p *ngIf="task.githubIssueState">Estado da issue: {{ task.githubIssueState === 'OPEN' ? 'Aberta' : 'Fechada' }}</p>
-            <button *ngIf="canRetryIssue" class="btn-secondary" (click)="retryIssue()">Tentar novamente</button>
-            <button class="btn-secondary" (click)="load()">Atualizar estado</button>
-          </div>
-
-          <div class="card" *ngIf="!canEdit"><h2 class="card-heading">Sobre esta tarefa</h2>
-            <p class="task-description" *ngIf="task.description">{{ task.description }}</p>
-            <p class="task-description task-description-empty" *ngIf="!task.description">Adicione uma descrição para dar mais contexto ao trabalho.</p>
+          <div class="card" *ngIf="!canEdit">
+            <h2 class="card-heading">Sobre esta tarefa</h2>
+            <app-markdown-preview *ngIf="task.description as description" [source]="description" />
+            <p class="task-description-empty" *ngIf="!task.description">Sem descrição.</p>
           </div>
 
           <div class="card task-edit-form" *ngIf="canEdit">
             <div class="field">
               <label for="title">Título</label>
-              <input id="title" type="text" [(ngModel)]="editForm.title" />
+              <input id="title" type="text" maxlength="255" [(ngModel)]="editForm.title" />
             </div>
 
             <div class="field">
               <label for="description">Descrição</label>
-              <textarea id="description" [(ngModel)]="editForm.description"></textarea>
+              <div class="description-editor">
+                <div class="description-toolbar">
+                  <div class="description-modes" role="group" aria-label="Modo da descrição">
+                    <button type="button" class="btn-ghost" [attr.aria-pressed]="!isPreviewingDescription"
+                      (click)="isPreviewingDescription = false">Escrever</button>
+                    <button type="button" class="btn-ghost" [attr.aria-pressed]="isPreviewingDescription"
+                      (click)="isPreviewingDescription = true">Prévia</button>
+                  </div>
+                  <input #markdownFile type="file" accept=".md" hidden (change)="importMarkdown(markdownFile)" />
+                  <button type="button" class="btn-ghost" [disabled]="isImportingMarkdown"
+                    (click)="markdownFile.click()">Importar .md</button>
+                </div>
+                <textarea id="description" [hidden]="isPreviewingDescription" rows="6"
+                  placeholder="Escreva ou cole sua descrição em Markdown…" [(ngModel)]="editForm.description"></textarea>
+                <div class="description-preview" role="region" aria-label="Prévia da descrição" *ngIf="isPreviewingDescription">
+                  <app-markdown-preview *ngIf="editForm.description.trim(); else emptyPreview" [source]="editForm.description" />
+                  <ng-template #emptyPreview><p class="task-description-empty">Sem descrição para visualizar.</p></ng-template>
+                </div>
+              </div>
+              <p class="field-error" role="alert" *ngIf="markdownError">{{ markdownError }}</p>
+            </div>
+
+            <div class="field">
+              <span id="priority-label" class="task-field-label">Prioridade</span>
+              <div class="priority-options" role="group" aria-labelledby="priority-label">
+                <button type="button" *ngFor="let priority of priorities" class="pill priority-option"
+                  [ngClass]="priorityClass(priority)" [attr.aria-pressed]="editForm.priority === priority"
+                  (click)="editForm.priority = priority">
+                  {{ priorityLabel(priority) }}
+                </button>
+              </div>
             </div>
 
             <div class="field-row">
@@ -66,34 +85,34 @@
               </div>
 
               <div class="field">
-                <label for="priority">Prioridade</label>
-                <select id="priority" [(ngModel)]="editForm.priority">
-                  <option value="LOW">Baixa</option>
-                  <option value="MEDIUM">Média</option>
-                  <option value="HIGH">Alta</option>
-                  <option value="URGENT">Urgente</option>
-                </select>
+                <label for="dueDate">Prazo</label>
+                <input id="dueDate" type="date" [(ngModel)]="editForm.dueDate" />
               </div>
             </div>
 
             <div class="field-row">
               <div class="field">
-                <label for="dueDate">Prazo</label>
-                <input id="dueDate" type="date" [(ngModel)]="editForm.dueDate" />
+                <label for="assignee">Responsável</label>
+                <select id="assignee" [(ngModel)]="editForm.assigneeId">
+                  <option [ngValue]="null">Sem responsável</option>
+                  <option *ngFor="let user of projectUsers" [ngValue]="user.id">{{ user.username }}</option>
+                </select>
               </div>
-
               <div class="field">
                 <label for="estimate">Estimativa (pontos)</label>
-                <input id="estimate" type="number" min="0" [(ngModel)]="editForm.estimate" />
+                <div class="estimate-control">
+                  <button type="button" class="btn-secondary" aria-label="Diminuir estimativa"
+                    [disabled]="(editForm.estimate ?? 0) <= 0" (click)="adjustEstimate(-1)">&minus;</button>
+                  <input id="estimate" type="number" min="0" [max]="maxEstimate" step="1" placeholder="Sem valor"
+                    [attr.aria-invalid]="!hasValidEstimate"
+                    [attr.aria-describedby]="hasValidEstimate ? null : 'estimate-error'" [(ngModel)]="editForm.estimate" />
+                  <button type="button" class="btn-secondary" aria-label="Aumentar estimativa"
+                    [disabled]="(editForm.estimate ?? 0) >= maxEstimate" (click)="adjustEstimate(1)">+</button>
+                </div>
+                <p class="field-error" id="estimate-error" *ngIf="!hasValidEstimate">
+                  Informe um número inteiro entre 0 e {{ maxEstimate | number }}.
+                </p>
               </div>
-            </div>
-
-            <div class="field">
-              <label for="assignee">Responsável</label>
-              <select id="assignee" [(ngModel)]="editForm.assigneeId">
-                <option [ngValue]="null">Sem responsável</option>
-                <option *ngFor="let user of projectUsers" [ngValue]="user.id">{{ user.username }}</option>
-              </select>
             </div>
 
             <div class="field" *ngIf="projectUsers.length">
@@ -110,7 +129,7 @@
             </div>
 
             <div class="form-actions">
-              <button class="btn-primary" [disabled]="isSaving" (click)="saveEdit()">Salvar</button>
+              <button class="btn-primary" [disabled]="isSaving || isImportingMarkdown || !hasValidEstimate" (click)="saveEdit()">Salvar</button>
               <button class="btn-ghost" [disabled]="isSaving" (click)="resetEditForm()">Desfazer alterações</button>
             </div>
           </div>
@@ -154,7 +173,24 @@
           </div>
         </div>
 
-        <div class="detail-side">
+        <aside class="detail-side" aria-label="Informações da tarefa">
+          <section class="card issue-card" aria-labelledby="issue-heading">
+            <h2 class="card-heading" id="issue-heading">Issue GitHub</h2>
+            <div class="issue-status" aria-live="polite">
+              <p>{{ issueStatus(task.githubIssueCreationStatus) }}</p>
+              <p *ngIf="task.githubIssueCreationStatus === 'RECONCILIATION_REQUIRED' && task.githubIssueCreationRepository">Repositório de origem: {{ task.githubIssueCreationRepository }}</p>
+              <a *ngIf="task.githubIssueUrl" [href]="task.githubIssueUrl" target="_blank" rel="noopener noreferrer">Issue #{{ task.githubIssueNumber }}</a>
+              <p *ngIf="task.githubIssueState">Estado da issue: {{ task.githubIssueState === 'OPEN' ? 'Aberta' : 'Fechada' }}</p>
+            </div>
+            <div class="issue-actions">
+              <button type="button" *ngIf="canRetryIssue" class="btn-secondary" [disabled]="isRefreshingIssue"
+                (click)="refreshIssue(true)">Tentar novamente</button>
+              <button type="button" class="btn-ghost" [disabled]="isRefreshingIssue"
+                (click)="refreshIssue()">{{ isRefreshingIssue ? 'Atualizando…' : 'Atualizar estado' }}</button>
+            </div>
+            <p class="field-error" role="alert" *ngIf="issueError">{{ issueError }}</p>
+          </section>
+
           <div class="card">
             <h2 class="card-heading">Detalhes</h2>
             <div class="info-row">
@@ -200,7 +236,7 @@
             </div>
             <div class="empty-state" *ngIf="task.activities.length === 0">Sem atividade registrada ainda.</div>
           </div>
-        </div>
+        </aside>
       </div>
     </ng-container>
 
