@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { finalize, switchMap } from 'rxjs';
 import { TaskService } from '../../../core/services/task.service';
 import { ProjectService } from '../../../core/services/project.service';
 import { AuthService } from '../../../core/services/auth.service';
@@ -46,6 +47,12 @@ export class TaskDetailComponent implements OnInit {
   isPreviewingDescription = false;
   isImportingMarkdown = false;
   markdownError: string | null = null;
+
+  isRefreshingIssue = false;
+  issueError: string | null = null;
+
+  readonly priorities: TaskPriority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
+  readonly maxEstimate = 2_147_483_647;
 
   newCommentContent = '';
   isSubmittingComment = false;
@@ -115,9 +122,33 @@ export class TaskDetailComponent implements OnInit {
         this.task.assignee?.id === this.currentUserId)));
   }
 
-  retryIssue(): void {
-    if (!this.task || !this.canRetryIssue) return;
-    this.github.createIssue(this.task.id).subscribe({ next: () => this.load(), error: (err: ApiError) => this.errorMessage = err.message });
+  refreshIssue(retry = false): void {
+    if (!this.task || this.isRefreshingIssue || (retry && !this.canRetryIssue)) {
+      return;
+    }
+
+    this.issueError = null;
+    this.isRefreshingIssue = true;
+    const taskId = this.task.id;
+    const refresh = this.taskService.getById(taskId);
+    const request = retry ? this.github.createIssue(taskId).pipe(switchMap(() => refresh)) : refresh;
+
+    request.pipe(finalize(() => (this.isRefreshingIssue = false))).subscribe({
+      next: (updated) => {
+        if (!this.task || this.task.id !== taskId) {
+          return;
+        }
+        this.task = {
+          ...this.task,
+          githubIssueCreationStatus: updated.githubIssueCreationStatus,
+          githubIssueCreationRepository: updated.githubIssueCreationRepository,
+          githubIssueNumber: updated.githubIssueNumber,
+          githubIssueUrl: updated.githubIssueUrl,
+          githubIssueState: updated.githubIssueState
+        };
+      },
+      error: (err: ApiError) => (this.issueError = err.message)
+    });
   }
 
   issueStatus(status: TaskResponse['githubIssueCreationStatus']): string {
@@ -182,6 +213,15 @@ export class TaskDetailComponent implements OnInit {
     }
   }
 
+  get hasValidEstimate(): boolean {
+    const estimate = this.editForm.estimate;
+    return estimate === null || (Number.isInteger(estimate) && estimate >= 0 && estimate <= this.maxEstimate);
+  }
+
+  adjustEstimate(step: number): void {
+    this.editForm.estimate = Math.max(0, Math.min(this.maxEstimate, (this.editForm.estimate ?? 0) + step));
+  }
+
   toggleCollaborator(userId: number): void {
     const index = this.editForm.collaboratorIds.indexOf(userId);
     if (index === -1) {
@@ -192,7 +232,8 @@ export class TaskDetailComponent implements OnInit {
   }
 
   saveEdit(): void {
-    if (!this.task || !this.canEdit || this.isSaving || this.isImportingMarkdown || this.editForm.title.trim().length < 3) {
+    if (!this.task || !this.canEdit || this.isSaving || this.isImportingMarkdown ||
+        !this.hasValidEstimate || this.editForm.title.trim().length < 3) {
       return;
     }
 

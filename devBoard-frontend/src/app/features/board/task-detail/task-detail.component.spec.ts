@@ -94,6 +94,18 @@ describe('TaskDetailComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Tentar novamente');
   });
 
+  it('atualiza a issue sem sobrescrever o rascunho da descrição', () => {
+    taskServiceSpy.getById.and.returnValue(of(taskResponse({ description: 'Descrição salva' })));
+    const fixture = createComponent();
+    fixture.componentInstance.editForm.description = '## Rascunho';
+    taskServiceSpy.getById.and.returnValue(of(taskResponse({ githubIssueCreationStatus: 'LINKED' })));
+
+    fixture.componentInstance.refreshIssue();
+
+    expect(fixture.componentInstance.editForm.description).toBe('## Rascunho');
+    expect(fixture.componentInstance.task?.githubIssueCreationStatus).toBe('LINKED');
+  });
+
   it('renderiza a prévia da descrição e conserva a fonte para continuar editando', () => {
     const markdown = '## Plano\n\n- **Primeiro passo**';
     taskServiceSpy.getById.and.returnValue(of(taskResponse({ description: markdown })));
